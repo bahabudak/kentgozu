@@ -1,0 +1,22 @@
+# Gizli bilgiler
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+dist/
+
+# Yüklenen fotoğraflar
+uploads/
+
+# Sistem
+.DS_Store
+.idea/
+.vscode/
