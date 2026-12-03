@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KentGözü — Çek-Gönder & Önceliklendir</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">KG</div>
+        <div>
+          <h1>KentGözü</h1>
+          <p>Altyapı ve Çevre Sorunları Bildirim &amp; Önceliklendirme Sistemi</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <nav class="tabs" role="tablist" aria-label="Görünümler">
+          <button
+            type="button"
+            class="tab-btn active"
+            data-tab="citizen"
+            role="tab"
+            aria-selected="true"
+          >
+            Vatandaş Bildirim
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            data-tab="admin"
+            role="tab"
+            aria-selected="false"
+          >
+            Belediye Yönetim Paneli
+          </button>
+        </nav>
+        <a class="docs-link" href="/docs" target="_blank" rel="noopener">API Docs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- SEKME 1: VATANDAŞ BİLDİRİM EKRANI -->
+    <section id="tab-citizen" class="tab-panel active" role="tabpanel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>Çek-Gönder Bildirim Oluştur</h2>
+            <span class="pill pill-info">Otomatik Sınıflandırma &amp; Öncelik</span>
+          </div>
+
+          <form id="report-form" class="stack">
+            <div class="field">
+              <label for="photo">Fotoğraf (İsteğe Bağlı)</label>
+              <label class="upload-box" for="photo">
+                <input
+                  id="photo"
+                  name="photo"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                />
+                <span id="upload-label">Fotoğraf seçin veya kamerayla çekin (JPEG, PNG, WEBP, HEIC)</span>
+              </label>
+              <div id="photo-preview-wrap" class="preview-wrap hidden">
+                <img id="photo-preview" alt="Seçilen fotoğraf önizlemesi" />
+                <button type="button" id="clear-photo-btn" class="btn btn-ghost btn-sm">
+                  Fotoğrafı Kaldır
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="description">Sorun Açıklaması</label>
+              <textarea
+                id="description"
+                name="description"
+                rows="3"
+                placeholder="Örn: Okul önünde rögar kapağı açık kalmış, yaya güvenliği için tehlikeli."
+                required
+              ></textarea>
+              <div class="chip-row" aria-label="Hızlı örnek metinler">
+                <span class="chip-label">Örnekler:</span>
+                <button type="button" class="chip" data-sample-text="Okul önünde rögar kapağı açık kalmış, yaya düşebilir.">
+                  Açık Rögar
+                </button>
+                <button type="button" class="chip" data-sample-text="Cadde ortasında su borusu patladı, asfaltı su bastı.">
+                  Su Borusu Patlağı
+                </button>
+                <button type="button" class="chip" data-sample-text="Park yanındaki çöp konteyneri taşmış durumda.">
+                  Taşan Çöp
+                </button>
+                <button type="button" class="chip" data-sample-text="Kavşakta derin asfalt çukuru araçlara zarar veriyor.">
+                  Yol Çukuru
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label>Konum (Enlem / Boylam)</label>
+                <button type="button" id="gps-btn" class="btn btn-ghost btn-sm">
+                  Konumumu Al (GPS)
+                </button>
+              </div>
+              <div class="coords-row">
+                <input
+                  id="latitude"
+                  name="latitude"
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  value="38.4192"
+                  placeholder="Enlem"
+                  required
+                />
+                <input
+                  id="longitude"
+                  name="longitude"
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  value="27.1287"
+                  placeholder="Boylam"
+                  required
+                />
+              </div>
+              <div class="chip-row" aria-label="Hazır örnek konumlar">
+                <span class="chip-label">Hazır konum:</span>
+                <button
+                  type="button"
+                  class="chip"
+                  data-lat="38.4192"
+                  data-lon="27.1287"
+                  data-addr="Konak Atatürk İlkokulu Önü"
+                >
+                  Konak İlkokulu (+10)
+                </button>
+                <button
+                  type="button"
+                  class="chip"
+                  data-lat="38.4361"
+                  data-lon="27.1428"
+                  data-addr="Alsancak Devlet Hastanesi Yanı"
+                >
+                  Alsancak Hastanesi (+10)
+                </button>
+                <button
+                  type="button"
+                  class="chip"
+                  data-lat="38.4557"
+                  data-lon="27.1103"
+                  data-addr="Karşıyaka Çarşı Girişi"
+                >
+                  Karşıyaka Çarşı
+                </button>
+              </div>
+            </div>
+
+            <div class="coords-row">
+              <div class="field">
+                <label for="address_text">Adres / Tarif (İsteğe Bağlı)</label>
+                <input
+                  id="address_text"
+                  name="address_text"
+                  type="text"
+                  maxlength="300"
+                  value="Konak Atatürk İlkokulu Önü"
+                  placeholder="Mahalle, sokak veya bina yakını"
+                />
+              </div>
+              <div class="field">
+                <label for="category_hint">Kategori İpucu</label>
+                <select id="category_hint" name="category_hint">
+                  <option value="">Otomatik Sınıflandır</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" id="submit-report-btn" class="btn btn-primary btn-lg">
+              Bildirimi Gönder
+            </button>
+          </form>
+        </div>
+
+        <div class="stack">
+          <div id="report-result" class="card result-card">
+            <div class="card-header">
+              <h2>Bildirim Sonucu</h2>
+            </div>
+            <div id="report-result-body" class="empty-state">
+              Formu gönderdiğinizde takip kodu, atanan belediye birimi, öncelik puanı ve
+              mükerrer birleştirme durumu burada görünecektir.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Takip Kodu ile Sorgula</h2>
+            </div>
+            <form id="track-form" class="inline-form">
+              <input
+                id="track-code-input"
+                type="text"
+                placeholder="Örn: KG-7F3K2A"
+                required
+              />
+              <button type="submit" class="btn btn-secondary">Sorgula</button>
+            </form>
+            <div id="track-result" class="track-result hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 2: BELEDİYE YÖNETİM PANELİ -->
+    <section id="tab-admin" class="tab-panel" role="tabpanel">
+      <div class="stats-grid" id="summary-stats">
+        <div class="stat-card">
+          <span class="stat-label">Listelenen Olay</span>
+          <strong id="stat-total">0</strong>
+        </div>
+        <div class="stat-card stat-critical">
+          <span class="stat-label">Kritik (80–100)</span>
+          <strong id="stat-critical">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Açık / İşlemde</span>
+          <strong id="stat-active">0</strong>
+        </div>
+        <div class="stat-card stat-resolved">
+          <span class="stat-label">Çözüldü</span>
+          <strong id="stat-resolved">0</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-toolbar">
+          <div>
+            <h2>Öncelik Sıralı Olay Kuyruğu</h2>
+            <p class="muted">En yüksek öncelik puanına sahip olaylar en üstte listelenir.</p>
+          </div>
+          <div class="filters">
+            <select id="filter-category" aria-label="Kategori filtresi">
+              <option value="">Tüm Kategoriler</option>
+            </select>
+            <select id="filter-status" aria-label="Durum filtresi">
+              <option value="">Tüm Durumlar</option>
+              <option value="open">Açık (open)</option>
+              <option value="manual_review">Manuel İnceleme (manual_review)</option>
+              <option value="assigned">Atandı (assigned)</option>
+              <option value="in_progress">Sahada / İşlemde (in_progress)</option>
+              <option value="resolved">Çözüldü (resolved)</option>
+              <option value="rejected">Reddedildi (rejected)</option>
+            </select>
+            <button type="button" id="refresh-issues-btn" class="btn btn-secondary">
+              Yenile
+            </button>
+          </div>
+        </div>
+
+        <div id="issues-list" class="issues-list">
+          <div class="empty-state">Olaylar yükleniyor...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

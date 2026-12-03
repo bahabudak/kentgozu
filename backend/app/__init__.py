@@ -1,0 +1,1 @@
+"""KentGözü backend paketi."""

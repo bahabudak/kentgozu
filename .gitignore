@@ -16,6 +16,14 @@ dist/
 # Yüklenen fotoğraflar
 uploads/
 
+# Yerel veritabanı dosyaları
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
 # Sistem
 .DS_Store
 .idea/
