@@ -1,12 +1,12 @@
-# Çek-Gönder & Önceliklendir
+# KentGözü
 
-**Belediye altyapı ve çevre sorunları için yapay zeka destekli bildirim, sınıflandırma ve önceliklendirme sistemi**
+**Çek-Gönder & Önceliklendir: Belediye altyapı ve çevre sorunları için yapay zeka destekli bildirim, sınıflandırma ve önceliklendirme sistemi**
 
 > Bu dosya projenin ana tanım belgesidir (proje MD dosyası). Hem hocaya teslim edilir hem de Claude Code'a verilerek proje bu dosyaya göre sıfırdan oluşturulur. Claude Code'a başlarken: *"PROJE.md dosyasını oku ve 15. bölümdeki adımlara göre projeyi oluştur."*
 
 | | |
 |---|---|
-| **Proje adı** | Çek-Gönder & Önceliklendir (kısa ad: `cekgonder`) |
+| **Proje adı** | KentGözü (kısa ad: `kentgozu`) |
 | **Konu alanı** | Kamu sorunları – belediyeler ve muhtarlıklar |
 | **Ekip** | 4 kişi (1 proje lideri + 3 geliştirici) |
 | **Proje yönetimi** | Jira (Scrum, 2 haftalık sprintler) |
@@ -190,7 +190,7 @@ flowchart LR
 ### Klasör yapısı
 
 ```
-cekgonder/
+kentgozu/
 ├── PROJE.md                  # bu dosya
 ├── CLAUDE.md                 # Claude Code için kısa çalışma kuralları
 ├── docker-compose.yml
@@ -305,7 +305,7 @@ CREATE TABLE sensitive_places (
 -- OLAY: birleştirilmiş tekil sorun
 CREATE TABLE issues (
     id               SERIAL PRIMARY KEY,
-    tracking_code    VARCHAR(12) UNIQUE NOT NULL,  -- vatandaşa verilen kod, ör. 'CG-7F3K2A'
+    tracking_code    VARCHAR(12) UNIQUE NOT NULL,  -- vatandaşa verilen kod, ör. 'KG-7F3K2A'
     category_id      INT REFERENCES categories(id),
     department_id    INT REFERENCES departments(id),
     neighborhood_id  INT REFERENCES neighborhoods(id),
@@ -560,22 +560,22 @@ Tüm uç noktalar `/api/v1` altındadır. Swagger dokümantasyonu `/docs` adresi
 
 ## 12. Jira planı: epikler ve sprintler
 
-**Jira proje anahtarı:** `CG` (görevler `CG-1`, `CG-2`... şeklinde numaralanır)
+**Jira proje anahtarı:** `KG` (görevler `KG-1`, `KG-2`... şeklinde numaralanır)
 **Yöntem:** Scrum. Sprint süresi 2 hafta (Sprint 0 bir hafta). Tahmin birimi story point (1, 2, 3, 5, 8).
 
 ### Epikler
 
 | Epik | Açıklama |
 |---|---|
-| CG-E1 Altyapı | Repo, Docker, CI, iskelet projeler |
-| CG-E2 Kimlik ve roller | Kayıt, giriş, JWT, rol yetkileri |
-| CG-E3 Bildirim alma | Fotoğraf yükleme, konum, ön işleme |
-| CG-E4 AI sınıflandırma | Claude entegrasyonu, şema, hata yönetimi, doğruluk testi |
-| CG-E5 Birleştirme ve öncelik | PostGIS sorguları, öncelik formülü |
-| CG-E6 Operatör paneli | Kuyruk, harita, atama, düzeltme |
-| CG-E7 Saha ve vatandaş takibi | Saha görevleri, durum güncelleme, takip ekranı |
-| CG-E8 Raporlama | İstatistikler, ısı haritası, muhtar paneli |
-| CG-E9 Test, dokümantasyon, sunum | Testler, README, sunum, demo verisi |
+| KG-E1 Altyapı | Repo, Docker, CI, iskelet projeler |
+| KG-E2 Kimlik ve roller | Kayıt, giriş, JWT, rol yetkileri |
+| KG-E3 Bildirim alma | Fotoğraf yükleme, konum, ön işleme |
+| KG-E4 AI sınıflandırma | Claude entegrasyonu, şema, hata yönetimi, doğruluk testi |
+| KG-E5 Birleştirme ve öncelik | PostGIS sorguları, öncelik formülü |
+| KG-E6 Operatör paneli | Kuyruk, harita, atama, düzeltme |
+| KG-E7 Saha ve vatandaş takibi | Saha görevleri, durum güncelleme, takip ekranı |
+| KG-E8 Raporlama | İstatistikler, ısı haritası, muhtar paneli |
+| KG-E9 Test, dokümantasyon, sunum | Testler, README, sunum, demo verisi |
 
 ### Sprint planı
 
@@ -594,8 +594,8 @@ Tüm uç noktalar `/api/v1` altındadır. Swagger dokümantasyonu `/docs` adresi
 ### Örnek Jira görevi
 
 ```
-Başlık : CG-14  Bildirim için Claude sınıflandırma servisini yaz
-Tür    : Story        Epik: CG-E4        Sprint: Sprint 2        SP: 5
+Başlık : KG-14  Bildirim için Claude sınıflandırma servisini yaz
+Tür    : Story        Epik: KG-E4        Sprint: Sprint 2        SP: 5
 Atanan : AI ve Veri Geliştiricisi
 Açıklama:
   Vatandaş olarak, fotoğrafımı yüklediğimde sorunumun doğru birime
@@ -611,13 +611,13 @@ Kabul kriterleri:
 
 ## 13. Git ve GitHub çalışma düzeni
 
-- **Repo:** `github.com/<ekip>/cekgonder` (monorepo: `backend/` + `frontend/`)
+- **Repo:** [github.com/bahabudak/kentgozu](https://github.com/bahabudak/kentgozu) (monorepo: `backend/` + `frontend/`)
 - **Dallar:**
   - `main`: her zaman çalışan, sunulabilir sürüm. Doğrudan push kapalı.
   - `develop`: sprint içi entegrasyon dalı.
-  - `feature/CG-14-ai-siniflandirma`: her Jira görevi için ayrı dal.
+  - `feature/KG-14-ai-siniflandirma`: her Jira görevi için ayrı dal.
 - **Commit mesajı:** Jira anahtarıyla başlar. Böylece Jira–GitHub entegrasyonu commit'leri göreve bağlar.
-  `CG-14: Claude sınıflandırma servisi eklendi`
+  `KG-14: Claude sınıflandırma servisi eklendi`
 - **Pull Request kuralları:** En az 1 ekip arkadaşı onayı. CI (pytest + lint) yeşil olmalı. PR açıklamasında Jira linki bulunur.
 - **Sprint sonu:** `develop` → `main` birleştirilir ve `v0.1`, `v0.2`... etiketi atılır.
 - **Gizli bilgiler:** `ANTHROPIC_API_KEY`, veritabanı şifresi vb. `.env` dosyasındadır. `.env` dosyası `.gitignore`'dadır, repoya yalnızca `.env.example` girer.
@@ -776,4 +776,4 @@ docker compose exec backend python -m app.seed
 | Aynı noktada iki farklı sorun varsa? | Birleştirme yalnızca **aynı kategori** için yapılır. Aynı noktadaki çukur ve çöp iki ayrı olay olur. |
 | KVKK'yı nasıl sağlıyorsunuz? | Yüz/plaka bulanıklaştırma, EXIF silme, aydınlatma metni, AI'ye kişisel bilgi gönderilmemesi, Türkiye'de veri saklama (Bölüm 17). |
 | Belediye neden para versin? | Çağrı merkezi iş yükünü ve yanlış yönlendirmeyi azaltıyor. Abonelik, tasarruf ettirdiği personel maliyetinden düşük (Bölüm 14.4). |
-| Jira ve GitHub'ı nasıl bağladınız? | Dal adları ve commit mesajları Jira anahtarı (`CG-14`) içeriyor. Jira'nın GitHub entegrasyonu commit ve PR'ları göreve otomatik bağlıyor. |
+| Jira ve GitHub'ı nasıl bağladınız? | Dal adları ve commit mesajları Jira anahtarı (`KG-14`) içeriyor. Jira'nın GitHub entegrasyonu commit ve PR'ları göreve otomatik bağlıyor. |
