@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KentG?z? ? SQLite Veritaban? ?nizleme</title>
+  <style>
+    :root {
+      --bg: #eef4f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #dbe4ef;
+      --text: #0f172a;
+      --muted: #5b6b82;
+      --primary: #0f4c81;
+      --radius: 14px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06), 0 12px 24px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0b355c 0%, #0f4c81 62%, #0d7377 100%);
+      color: #fff;
+      padding: 20px 0;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+    }
+    .container { max-width: 1320px; margin: 0 auto; padding: 0 18px; }
+    .topbar-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .subtitle { margin: 4px 0 0; font-size: 0.86rem; color: rgba(255,255,255,0.85); }
+    .ro-badge {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+    }
+    .main { padding: 22px 0 48px; display: flex; flex-direction: column; gap: 18px; }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; box-shadow: var(--shadow);
+    }
+    .meta-label { display: block; font-size: 0.78rem; color: var(--muted); }
+    .meta-value { font-size: 1.02rem; font-weight: 700; word-break: break-all; }
+    .filter-toolbar {
+      display: flex; flex-direction: column; gap: 12px;
+      position: sticky; top: 8px; z-index: 15;
+    }
+    .filter-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .filter-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border); background: var(--surface-alt); color: var(--text);
+      border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 0.84rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .filter-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-btn strong {
+      background: #dbeafe; color: #1d4ed8; border-radius: 999px; padding: 1px 8px; font-size: 0.76rem;
+    }
+    .filter-btn.active {
+      background: var(--primary); border-color: var(--primary); color: #fff;
+      box-shadow: 0 3px 10px rgba(15, 76, 129, 0.22);
+    }
+    .filter-btn.active strong { background: rgba(255,255,255,0.22); color: #fff; }
+    .search-input {
+      padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+      min-width: 260px; font: inherit; font-size: 0.9rem;
+    }
+    .table-section.is-focused {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.14), var(--shadow);
+    }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
+    }
+    .section-head h2 { margin: 0; font-size: 1.15rem; color: var(--primary); }
+    .muted { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .count-pill {
+      background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 0.82rem;
+      padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+    }
+    .schema-details {
+      margin-bottom: 12px; background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px;
+    }
+    .schema-details summary { cursor: pointer; font-weight: 600; font-size: 0.86rem; color: var(--primary); }
+    .table-wrap { overflow-x: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td {
+      text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top;
+    }
+    th { background: var(--surface-alt); font-weight: 700; color: var(--muted); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr.data-row:hover { background: #f8fbff; }
+    .cell-std { max-width: 240px; overflow-wrap: anywhere; }
+    .cell-long { min-width: 180px; max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
+    .cell-json { min-width: 150px; max-width: 340px; }
+    .cell-json summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 0.8rem; }
+    .empty-cell { text-align: center; color: var(--muted); padding: 16px; font-style: italic; }
+    code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 0.8rem; }
+    .tag {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem;
+      font-weight: 700; margin: 1px 2px;
+    }
+    .tag-pk { background: #fef3c7; color: #b45309; }
+    .tag-nn { background: #e2e8f0; color: #334155; }
+    .tag-fk { background: #ede9fe; color: #6d28d9; }
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: #dbeafe; color: #1d4ed8; }
+    .badge-amber { background: #fef3c7; color: #b45309; }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+    .null-val { color: #94a3b8; font-style: italic; font-size: 0.78rem; }
+    pre {
+      margin: 6px 0 0; padding: 8px; background: #0f172a; color: #e2e8f0;
+      border-radius: 6px; font-size: 0.74rem; max-width: 320px; max-height: 220px;
+      overflow: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-row">
+      <div>
+        <h1>KentG?z? ? SQLite Veritaban? ?nizleme</h1>
+        <p class="subtitle">Olu?turulma: 21.12.2026 19:49:54 (UTC+3) ? Yaln?zca okuma modunda d??a aktar?ld?</p>
+      </div>
+      <span class="ro-badge">Salt Okunur Anl?k G?r?nt?</span>
+    </div>
+  </header>
+
+  <main class="container main">
+    <div class="meta-grid">
+      <div class="card">
+        <span class="meta-label">Veritaban? Yolu</span>
+        <span class="meta-value">C:\Users\Hilal\Desktop\masaüstü\kentgozu\backend\kentgozu.db</span>
+      </div>
+      <div class="card">
+        <span class="meta-label">Dosya Boyutu</span>
+        <span class="meta-value">81,920 bayt (80.0 KB)</span>
+      </div>
+      <div class="card">
+        <span class="meta-label">Toplam Tablo / Kay?t</span>
+        <span class="meta-value">9 tablo / 51 kay?t</span>
+      </div>
+    </div>
+
+    <div class="card filter-toolbar">
+      <div class="filter-top">
+        <strong>Tablo Sekmeleri / Filtre</strong>
+        <input id="row-search" class="search-input" type="search" placeholder="Sat?rlarda ara (kod, durum, metin...)" />
+      </div>
+      <div class="filter-buttons">
+        <button type="button" class="filter-btn active" data-table="all"><span>T?m?</span><strong>51</strong></button>
+        <button type="button" class="filter-btn" data-table="categories"><span>categories</span><strong>12</strong></button><button type="button" class="filter-btn" data-table="departments"><span>departments</span><strong>7</strong></button><button type="button" class="filter-btn" data-table="issue_history"><span>issue_history</span><strong>10</strong></button><button type="button" class="filter-btn" data-table="issues"><span>issues</span><strong>8</strong></button><button type="button" class="filter-btn" data-table="neighborhoods"><span>neighborhoods</span><strong>0</strong></button><button type="button" class="filter-btn" data-table="reports"><span>reports</span><strong>8</strong></button><button type="button" class="filter-btn" data-table="sensitive_places"><span>sensitive_places</span><strong>2</strong></button><button type="button" class="filter-btn" data-table="teams"><span>teams</span><strong>4</strong></button><button type="button" class="filter-btn" data-table="users"><span>users</span><strong>0</strong></button>
+      </div>
+    </div>
+
+    
+        <section class="card table-section" data-table-section="categories" id="tbl-categories">
+          <div class="section-head">
+            <div>
+              <h2>categories</h2>
+              <p class="muted">6 s?tun ? 1 yabanc? anahtar (FK) ? Son 12 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">12 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (6 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>code</code></td><td><code>VARCHAR(40)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>name</code></td><td><code>VARCHAR(120)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>department_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? departments(id) ON DELETE SET NULL</span></td></tr><tr><td><code>base_urgency</code></td><td><code>SMALLINT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>dedup_radius_m</code></td><td><code>INTEGER</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>code</th><th>name</th><th>department_id</th><th>base_urgency</th><th>dedup_radius_m</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">12</td><td class="cell-std">OTHER</td><td class="cell-std">Diğer</td><td><span class="null-val">NULL</span></td><td class="cell-std">20</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">11</td><td class="cell-std">PARK_EQUIPMENT</td><td class="cell-std">Kırık oyun parkı / bank</td><td class="cell-std">3</td><td class="cell-std">30</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">10</td><td class="cell-std">STREETLIGHT</td><td class="cell-std">Yanmayan sokak lambası</td><td class="cell-std">7</td><td class="cell-std">30</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">9</td><td class="cell-std">ILLEGAL_DUMPING</td><td class="cell-std">Kaçak moloz / atık</td><td class="cell-std">4</td><td class="cell-std">35</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">8</td><td class="cell-std">SIDEWALK_DAMAGE</td><td class="cell-std">Kırık kaldırım</td><td class="cell-std">1</td><td class="cell-std">35</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">7</td><td class="cell-std">GARBAGE_OVERFLOW</td><td class="cell-std">Taşan çöp konteyneri</td><td class="cell-std">4</td><td class="cell-std">40</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">6</td><td class="cell-std">POTHOLE</td><td class="cell-std">Yol çukuru / bozuk asfalt</td><td class="cell-std">1</td><td class="cell-std">45</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">5</td><td class="cell-std">TRAFFIC_SIGN</td><td class="cell-std">Hasarlı trafik levhası</td><td class="cell-std">6</td><td class="cell-std">50</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">4</td><td class="cell-std">FALLEN_TREE</td><td class="cell-std">Devrilmiş ağaç / kırık dal</td><td class="cell-std">3</td><td class="cell-std">70</td><td class="cell-std">50</td></tr><tr class="data-row"><td class="cell-std">3</td><td class="cell-std">SEWAGE_OVERFLOW</td><td class="cell-std">Kanalizasyon taşması</td><td class="cell-std">2</td><td class="cell-std">80</td><td class="cell-std">75</td></tr><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">WATER_PIPE_BURST</td><td class="cell-std">Su borusu patlağı</td><td class="cell-std">2</td><td class="cell-std">85</td><td class="cell-std">100</td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">OPEN_MANHOLE</td><td class="cell-std">Açık / kırık rögar kapağı</td><td class="cell-std">1</td><td class="cell-std">90</td><td class="cell-std">50</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="departments" id="tbl-departments">
+          <div class="section-head">
+            <div>
+              <h2>departments</h2>
+              <p class="muted">4 s?tun ? 0 yabanc? anahtar (FK) ? Son 7 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">7 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (4 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>code</code></td><td><code>VARCHAR(30)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>name</code></td><td><code>VARCHAR(120)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>is_external</code></td><td><code>BOOLEAN</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>code</th><th>name</th><th>is_external</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">7</td><td class="cell-std">ELEKTRIK</td><td class="cell-std">Elektrik Dağıtım Şirketi</td><td class="cell-std">1</td></tr><tr class="data-row"><td class="cell-std">6</td><td class="cell-std">ULASIM</td><td class="cell-std">Ulaşım Hizmetleri</td><td class="cell-std">0</td></tr><tr class="data-row"><td class="cell-std">5</td><td class="cell-std">ZABITA</td><td class="cell-std">Zabıta Müdürlüğü</td><td class="cell-std">0</td></tr><tr class="data-row"><td class="cell-std">4</td><td class="cell-std">TEMIZLIK</td><td class="cell-std">Temizlik İşleri Müdürlüğü</td><td class="cell-std">0</td></tr><tr class="data-row"><td class="cell-std">3</td><td class="cell-std">PARK</td><td class="cell-std">Park ve Bahçeler Müdürlüğü</td><td class="cell-std">0</td></tr><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">IZSU</td><td class="cell-std">İZSU Genel Müdürlüğü</td><td class="cell-std">1</td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">FEN</td><td class="cell-std">Fen İşleri Müdürlüğü</td><td class="cell-std">0</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="issue_history" id="tbl-issue_history">
+          <div class="section-head">
+            <div>
+              <h2>issue_history</h2>
+              <p class="muted">9 s?tun ? 2 yabanc? anahtar (FK) ? Son 10 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">10 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (9 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>issue_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-nn">NOT NULL</span> <span class="tag tag-fk">FK ? issues(id) ON DELETE CASCADE</span></td></tr><tr><td><code>user_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? users(id) ON DELETE SET NULL</span></td></tr><tr><td><code>old_status</code></td><td><code>VARCHAR(13)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>new_status</code></td><td><code>VARCHAR(13)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>old_priority</code></td><td><code>SMALLINT</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>new_priority</code></td><td><code>SMALLINT</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>note</code></td><td><code>TEXT</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>created_at</code></td><td><code>DATETIME</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>issue_id</th><th>user_id</th><th>old_status</th><th>new_status</th><th>old_priority</th><th>new_priority</th><th>note</th><th>created_at</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">10</td><td class="cell-std">8</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">40</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-21 19:12:30.788739</td></tr><tr class="data-row"><td class="cell-std">9</td><td class="cell-std">7</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">100</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-21 18:56:47.835777</td></tr><tr class="data-row"><td class="cell-std">8</td><td class="cell-std">6</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">50</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-21 15:52:35.855602</td></tr><tr class="data-row"><td class="cell-std">7</td><td class="cell-std">5</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">85</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-21 15:51:48.629019</td></tr><tr class="data-row"><td class="cell-std">6</td><td class="cell-std">4</td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="badge badge-green">resolved</span></td><td class="cell-std">95</td><td class="cell-std">95</td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 15:50:36.452866</td></tr><tr class="data-row"><td class="cell-std">5</td><td class="cell-std">4</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">95</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-21 15:45:57.713681</td></tr><tr class="data-row"><td class="cell-std">4</td><td class="cell-std">3</td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="badge badge-green">resolved</span></td><td class="cell-std">40</td><td class="cell-std">40</td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 15:12:05.880170</td></tr><tr class="data-row"><td class="cell-std">3</td><td class="cell-std">3</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">40</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-21 15:08:25.256287</td></tr><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">2</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">95</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-03 15:00:09.466317</td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">1</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">100</td><td class="cell-long">İlk bildirim ile olay oluşturuldu.</td><td class="cell-std">2026-12-03 13:54:17.166322</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="issues" id="tbl-issues">
+          <div class="section-head">
+            <div>
+              <h2>issues</h2>
+              <p class="muted">19 s?tun ? 4 yabanc? anahtar (FK) ? Son 8 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">8 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (19 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>tracking_code</code></td><td><code>VARCHAR(16)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>category_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? categories(id) ON DELETE SET NULL</span></td></tr><tr><td><code>department_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? departments(id) ON DELETE SET NULL</span></td></tr><tr><td><code>neighborhood_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? neighborhoods(id) ON DELETE SET NULL</span></td></tr><tr><td><code>team_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? teams(id) ON DELETE SET NULL</span></td></tr><tr><td><code>latitude</code></td><td><code>FLOAT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>longitude</code></td><td><code>FLOAT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>address_text</code></td><td><code>VARCHAR(300)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>title</code></td><td><code>VARCHAR(200)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>ai_summary</code></td><td><code>TEXT</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>ai_urgency</code></td><td><code>SMALLINT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>priority_score</code></td><td><code>SMALLINT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>report_count</code></td><td><code>INTEGER</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>status</code></td><td><code>VARCHAR(13)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>resolved_photo</code></td><td><code>VARCHAR(300)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>created_at</code></td><td><code>DATETIME</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>updated_at</code></td><td><code>DATETIME</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>resolved_at</code></td><td><code>DATETIME</code></td><td><span class="muted">Nullable</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>tracking_code</th><th>category_id</th><th>department_id</th><th>neighborhood_id</th><th>team_id</th><th>latitude</th><th>longitude</th><th>address_text</th><th>title</th><th>ai_summary</th><th>ai_urgency</th><th>priority_score</th><th>report_count</th><th>status</th><th>resolved_photo</th><th>created_at</th><th>updated_at</th><th>resolved_at</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">8</td><td class="cell-std">KG-FLSXAB</td><td class="cell-std">7</td><td class="cell-std">4</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4557</td><td class="cell-std">27.1103</td><td class="cell-long">Karşıyaka Çarşı Girişi</td><td class="cell-long">Taşan çöp konteyneri</td><td class="cell-long">Park yanındaki çöp konteyneri taşmış durumda.</td><td class="cell-std">40</td><td class="cell-std">40</td><td class="cell-std">1</td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 19:12:30.544799</td><td class="cell-std">2026-12-21 19:12:30.544808</td><td><span class="null-val">NULL</span></td></tr><tr class="data-row"><td class="cell-std">7</td><td class="cell-std">KG-3FP9M4</td><td class="cell-std">1</td><td class="cell-std">1</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td><td class="cell-long">Konak Atatürk İlkokulu Önü</td><td class="cell-long">Açık veya kırık rögar kapağı</td><td class="cell-long">Okul önünde rögar kapağı açık kalmış, yaya düşebilir.</td><td class="cell-std">90</td><td class="cell-std">100</td><td class="cell-std">1</td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 18:56:47.780919</td><td class="cell-std">2026-12-21 18:56:47.780931</td><td><span class="null-val">NULL</span></td></tr><tr class="data-row"><td class="cell-std">6</td><td class="cell-std">KG-BHNMXT</td><td class="cell-std">7</td><td class="cell-std">4</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td><td class="cell-long">Konak Atatürk İlkokulu Önü</td><td class="cell-long">Taşan çöp konteyneri</td><td class="cell-long">Park yanındaki çöp konteyneri taşmış durumda.</td><td class="cell-std">40</td><td class="cell-std">50</td><td class="cell-std">1</td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 15:52:35.669790</td><td class="cell-std">2026-12-21 15:52:35.669795</td><td><span class="null-val">NULL</span></td></tr><tr class="data-row"><td class="cell-std">5</td><td class="cell-std">KG-2AQPH6</td><td class="cell-std">2</td><td class="cell-std">2</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4557</td><td class="cell-std">27.1103</td><td class="cell-long">Karşıyaka Çarşı Girişi</td><td class="cell-long">Su borusu patlağı</td><td class="cell-long">Cadde ortasında su borusu patladı, asfaltı su bastı.</td><td class="cell-std">85</td><td class="cell-std">85</td><td class="cell-std">1</td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 15:51:48.610275</td><td class="cell-std">2026-12-21 15:51:48.610281</td><td><span class="null-val">NULL</span></td></tr><tr class="data-row"><td class="cell-std">4</td><td class="cell-std">KG-N5AFUE</td><td class="cell-std">2</td><td class="cell-std">2</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4361</td><td class="cell-std">27.1428</td><td class="cell-long">Alsancak Devlet Hastanesi Yanı</td><td class="cell-long">Su borusu patlağı</td><td class="cell-long">Cadde ortasında su borusu patladı, asfaltı su bastı.</td><td class="cell-std">85</td><td class="cell-std">95</td><td class="cell-std">1</td><td><span class="badge badge-green">resolved</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 15:45:57.637315</td><td class="cell-std">2026-12-21 15:50:36.103360</td><td class="cell-std">2026-12-21 15:50:36.103127</td></tr><tr class="data-row"><td class="cell-std">3</td><td class="cell-std">KG-JLABTR</td><td class="cell-std">7</td><td class="cell-std">4</td><td><span class="null-val">NULL</span></td><td class="cell-std">2</td><td class="cell-std">38.4557</td><td class="cell-std">27.1103</td><td class="cell-long">Karşıyaka Çarşı Girişi</td><td class="cell-long">Taşan çöp konteyneri</td><td class="cell-long">Park yanındaki çöp konteyneri taşmış durumda.</td><td class="cell-std">40</td><td class="cell-std">40</td><td class="cell-std">1</td><td><span class="badge badge-green">resolved</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-21 15:08:25.183293</td><td class="cell-std">2026-12-21 15:12:05.873678</td><td class="cell-std">2026-12-21 15:12:05.873492</td></tr><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">KG-26HA8C</td><td class="cell-std">2</td><td class="cell-std">2</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4361</td><td class="cell-std">27.1428</td><td class="cell-long">Alsancak</td><td class="cell-long">Su borusu patlağı</td><td class="cell-long">Hastane önünde su borusu patladı, caddeyi su bastı.</td><td class="cell-std">85</td><td class="cell-std">95</td><td class="cell-std">1</td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-03 15:00:09.462742</td><td class="cell-std">2026-12-03 15:00:09.462746</td><td><span class="null-val">NULL</span></td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">KG-SGLWMV</td><td class="cell-std">1</td><td class="cell-std">1</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td><td class="cell-long">Konak Meydanı</td><td class="cell-long">Açık veya kırık rögar kapağı</td><td class="cell-long">Okul önünde açık rögar kapağı var, yaya düşebilir.</td><td class="cell-std">90</td><td class="cell-std">100</td><td class="cell-std">1</td><td><span class="badge badge-blue">open</span></td><td><span class="null-val">NULL</span></td><td class="cell-std">2026-12-03 13:54:17.148809</td><td class="cell-std">2026-12-21 15:11:36.482944</td><td><span class="null-val">NULL</span></td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="neighborhoods" id="tbl-neighborhoods">
+          <div class="section-head">
+            <div>
+              <h2>neighborhoods</h2>
+              <p class="muted">3 s?tun ? 0 yabanc? anahtar (FK) ? Son 0 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">0 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (3 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>name</code></td><td><code>VARCHAR(120)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>district</code></td><td><code>VARCHAR(120)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>name</th><th>district</th></tr></thead><tbody><tr><td colspan="3" class="empty-cell">Bu tabloda hen?z kay?t bulunmuyor.</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="reports" id="tbl-reports">
+          <div class="section-head">
+            <div>
+              <h2>reports</h2>
+              <p class="muted">10 s?tun ? 2 yabanc? anahtar (FK) ? Son 8 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">8 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (10 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>issue_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-nn">NOT NULL</span> <span class="tag tag-fk">FK ? issues(id) ON DELETE CASCADE</span></td></tr><tr><td><code>user_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? users(id) ON DELETE SET NULL</span></td></tr><tr><td><code>photo_path</code></td><td><code>VARCHAR(300)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>description</code></td><td><code>TEXT</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>latitude</code></td><td><code>FLOAT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>longitude</code></td><td><code>FLOAT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>ai_raw</code></td><td><code>JSON</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>ai_confidence</code></td><td><code>FLOAT</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>created_at</code></td><td><code>DATETIME</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>issue_id</th><th>user_id</th><th>photo_path</th><th>description</th><th>latitude</th><th>longitude</th><th>ai_raw</th><th>ai_confidence</th><th>created_at</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">8</td><td class="cell-std">8</td><td><span class="null-val">NULL</span></td><td class="cell-std">/uploads/37dff47d556146279b30a4cb295655ec.jpg</td><td class="cell-long">Park yanındaki çöp konteyneri taşmış durumda.</td><td class="cell-std">38.4557</td><td class="cell-std">27.1103</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;GARBAGE_OVERFLOW&quot;,
+  &quot;urgency_score&quot;: 40,
+  &quot;urgency_level&quot;: &quot;orta&quot;,
+  &quot;hazards&quot;: [
+    &quot;çevre kirliliği&quot;,
+    &quot;koku&quot;
+  ],
+  &quot;title&quot;: &quot;Taşan çöp konteyneri&quot;,
+  &quot;summary&quot;: &quot;Park yanındaki çöp konteyneri taşmış durumda.&quot;,
+  &quot;confidence&quot;: 0.82
+}</pre></details></td><td class="cell-std">0.82</td><td class="cell-std">2026-12-21 19:12:30.790829</td></tr><tr class="data-row"><td class="cell-std">7</td><td class="cell-std">7</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Okul önünde rögar kapağı açık kalmış, yaya düşebilir.</td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;OPEN_MANHOLE&quot;,
+  &quot;urgency_score&quot;: 90,
+  &quot;urgency_level&quot;: &quot;kritik&quot;,
+  &quot;hazards&quot;: [
+    &quot;yaya düşme riski&quot;,
+    &quot;araç hasarı&quot;
+  ],
+  &quot;title&quot;: &quot;Açık veya kırık rögar kapağı&quot;,
+  &quot;summary&quot;: &quot;Okul önünde rögar kapağı açık kalmış, yaya düşebilir.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-21 18:56:47.838268</td></tr><tr class="data-row"><td class="cell-std">6</td><td class="cell-std">6</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Park yanındaki çöp konteyneri taşmış durumda.</td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;GARBAGE_OVERFLOW&quot;,
+  &quot;urgency_score&quot;: 40,
+  &quot;urgency_level&quot;: &quot;orta&quot;,
+  &quot;hazards&quot;: [
+    &quot;çevre kirliliği&quot;,
+    &quot;koku&quot;
+  ],
+  &quot;title&quot;: &quot;Taşan çöp konteyneri&quot;,
+  &quot;summary&quot;: &quot;Park yanındaki çöp konteyneri taşmış durumda.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-21 15:52:35.856005</td></tr><tr class="data-row"><td class="cell-std">5</td><td class="cell-std">5</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Cadde ortasında su borusu patladı, asfaltı su bastı.</td><td class="cell-std">38.4557</td><td class="cell-std">27.1103</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;WATER_PIPE_BURST&quot;,
+  &quot;urgency_score&quot;: 85,
+  &quot;urgency_level&quot;: &quot;kritik&quot;,
+  &quot;hazards&quot;: [
+    &quot;su israfı&quot;,
+    &quot;yol çökmesi riski&quot;
+  ],
+  &quot;title&quot;: &quot;Su borusu patlağı&quot;,
+  &quot;summary&quot;: &quot;Cadde ortasında su borusu patladı, asfaltı su bastı.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-21 15:51:48.629482</td></tr><tr class="data-row"><td class="cell-std">4</td><td class="cell-std">4</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Cadde ortasında su borusu patladı, asfaltı su bastı.</td><td class="cell-std">38.4361</td><td class="cell-std">27.1428</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;WATER_PIPE_BURST&quot;,
+  &quot;urgency_score&quot;: 85,
+  &quot;urgency_level&quot;: &quot;kritik&quot;,
+  &quot;hazards&quot;: [
+    &quot;su israfı&quot;,
+    &quot;yol çökmesi riski&quot;
+  ],
+  &quot;title&quot;: &quot;Su borusu patlağı&quot;,
+  &quot;summary&quot;: &quot;Cadde ortasında su borusu patladı, asfaltı su bastı.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-21 15:45:57.716084</td></tr><tr class="data-row"><td class="cell-std">3</td><td class="cell-std">3</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Park yanındaki çöp konteyneri taşmış durumda.</td><td class="cell-std">38.4557</td><td class="cell-std">27.1103</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;GARBAGE_OVERFLOW&quot;,
+  &quot;urgency_score&quot;: 40,
+  &quot;urgency_level&quot;: &quot;orta&quot;,
+  &quot;hazards&quot;: [
+    &quot;çevre kirliliği&quot;,
+    &quot;koku&quot;
+  ],
+  &quot;title&quot;: &quot;Taşan çöp konteyneri&quot;,
+  &quot;summary&quot;: &quot;Park yanındaki çöp konteyneri taşmış durumda.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-21 15:08:25.438654</td></tr><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">2</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Hastane önünde su borusu patladı, caddeyi su bastı.</td><td class="cell-std">38.4361</td><td class="cell-std">27.1428</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;WATER_PIPE_BURST&quot;,
+  &quot;urgency_score&quot;: 85,
+  &quot;urgency_level&quot;: &quot;kritik&quot;,
+  &quot;hazards&quot;: [
+    &quot;su israfı&quot;,
+    &quot;yol çökmesi riski&quot;
+  ],
+  &quot;title&quot;: &quot;Su borusu patlağı&quot;,
+  &quot;summary&quot;: &quot;Hastane önünde su borusu patladı, caddeyi su bastı.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-03 15:00:09.467495</td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">1</td><td><span class="null-val">NULL</span></td><td><span class="null-val">NULL</span></td><td class="cell-long">Okul önünde açık rögar kapağı var, yaya düşebilir.</td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td><td class="cell-json"><details><summary>JSON g?r?nt?le</summary><pre>{
+  &quot;is_valid_report&quot;: true,
+  &quot;category_code&quot;: &quot;OPEN_MANHOLE&quot;,
+  &quot;urgency_score&quot;: 90,
+  &quot;urgency_level&quot;: &quot;kritik&quot;,
+  &quot;hazards&quot;: [
+    &quot;yaya düşme riski&quot;,
+    &quot;araç hasarı&quot;
+  ],
+  &quot;title&quot;: &quot;Açık veya kırık rögar kapağı&quot;,
+  &quot;summary&quot;: &quot;Okul önünde açık rögar kapağı var, yaya düşebilir.&quot;,
+  &quot;confidence&quot;: 0.75
+}</pre></details></td><td class="cell-std">0.75</td><td class="cell-std">2026-12-03 13:54:17.167133</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="sensitive_places" id="tbl-sensitive_places">
+          <div class="section-head">
+            <div>
+              <h2>sensitive_places</h2>
+              <p class="muted">5 s?tun ? 0 yabanc? anahtar (FK) ? Son 2 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">2 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (5 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>name</code></td><td><code>VARCHAR(200)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>kind</code></td><td><code>VARCHAR(30)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>latitude</code></td><td><code>FLOAT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>longitude</code></td><td><code>FLOAT</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>name</th><th>kind</th><th>latitude</th><th>longitude</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">Alsancak Devlet Hastanesi</td><td class="cell-std">hospital</td><td class="cell-std">38.4361</td><td class="cell-std">27.1428</td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">Konak Atatürk İlkokulu</td><td class="cell-std">school</td><td class="cell-std">38.4192</td><td class="cell-std">27.1287</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="teams" id="tbl-teams">
+          <div class="section-head">
+            <div>
+              <h2>teams</h2>
+              <p class="muted">3 s?tun ? 1 yabanc? anahtar (FK) ? Son 4 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">4 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (3 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>department_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-nn">NOT NULL</span> <span class="tag tag-fk">FK ? departments(id) ON DELETE CASCADE</span></td></tr><tr><td><code>name</code></td><td><code>VARCHAR(120)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>department_id</th><th>name</th></tr></thead><tbody><tr class="data-row"><td class="cell-std">4</td><td class="cell-std">4</td><td class="cell-std">Temizlik Acil Toplama Ekibi</td></tr><tr class="data-row"><td class="cell-std">3</td><td class="cell-std">3</td><td class="cell-std">Park ve Bahçeler Bakım Ekibi</td></tr><tr class="data-row"><td class="cell-std">2</td><td class="cell-std">2</td><td class="cell-std">İZSU Acil Müdahale Ekibi</td></tr><tr class="data-row"><td class="cell-std">1</td><td class="cell-std">1</td><td class="cell-std">Fen İşleri Saha Ekibi - 1</td></tr></tbody></table></div>
+        </section>
+        
+        <section class="card table-section" data-table-section="users" id="tbl-users">
+          <div class="section-head">
+            <div>
+              <h2>users</h2>
+              <p class="muted">9 s?tun ? 2 yabanc? anahtar (FK) ? Son 0 kay?t g?steriliyor</p>
+            </div>
+            <span class="count-pill">0 kay?t</span>
+          </div>
+          <details class="schema-details">
+            <summary>Tablo ?emas? ve K?s?tlar? (9 s?tun)</summary>
+            <div class="table-wrap">
+              <table class="schema-table">
+                <thead><tr><th>S?tun</th><th>Tip</th><th>K?s?tlar</th></tr></thead>
+                <tbody><tr><td><code>id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-pk">PK</span> <span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>email</code></td><td><code>VARCHAR(200)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>full_name</code></td><td><code>VARCHAR(120)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>phone</code></td><td><code>VARCHAR(20)</code></td><td><span class="muted">Nullable</span></td></tr><tr><td><code>password_hash</code></td><td><code>VARCHAR(200)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>role</code></td><td><code>VARCHAR(8)</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr><tr><td><code>department_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? departments(id) ON DELETE SET NULL</span></td></tr><tr><td><code>neighborhood_id</code></td><td><code>INTEGER</code></td><td><span class="tag tag-fk">FK ? neighborhoods(id) ON DELETE SET NULL</span></td></tr><tr><td><code>created_at</code></td><td><code>DATETIME</code></td><td><span class="tag tag-nn">NOT NULL</span></td></tr></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>id</th><th>email</th><th>full_name</th><th>phone</th><th>password_hash</th><th>role</th><th>department_id</th><th>neighborhood_id</th><th>created_at</th></tr></thead><tbody><tr><td colspan="9" class="empty-cell">Bu tabloda hen?z kay?t bulunmuyor.</td></tr></tbody></table></div>
+        </section>
+        
+  </main>
+
+  <script>
+    const filterBtns = document.querySelectorAll(".filter-btn");
+    const sections = document.querySelectorAll(".table-section");
+    const searchInput = document.getElementById("row-search");
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.table;
+        filterBtns.forEach((b) => b.classList.toggle("active", b === btn));
+
+        sections.forEach((sec) => {
+          const isAll = target === "all";
+          const match = isAll || sec.dataset.tableSection === target;
+          sec.classList.toggle("hidden", !match);
+          sec.classList.toggle("is-focused", !isAll && match);
+        });
+      });
+    });
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      document.querySelectorAll("tr.data-row").forEach((tr) => {
+        const match = !q || tr.textContent.toLowerCase().includes(q);
+        tr.style.display = match ? "" : "none";
+      });
+    });
+  </script>
+</body>
+</html>

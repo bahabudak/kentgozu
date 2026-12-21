@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KentGözü — Veritabanı ER Diyagramı</title>
+  <style>
+    :root {
+      --bg: #eef3f8;
+      --surface: #ffffff;
+      --border: #d5e0ec;
+      --text: #0f172a;
+      --muted: #52637a;
+      --primary: #0f4c81;
+      --pk-bg: #fef3c7;
+      --pk-fg: #b45309;
+      --fk-bg: #ede9fe;
+      --fk-fg: #6d28d9;
+      --nn-bg: #e2e8f0;
+      --nn-fg: #334155;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0b355c 0%, #0f4c81 62%, #0d7377 100%);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.15);
+    }
+    .topbar h1 { margin: 0; font-size: 1.2rem; }
+    .topbar p { margin: 2px 0 0; font-size: 0.8rem; color: rgba(255,255,255,0.85); }
+    .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: rgba(255,255,255,0.24); }
+    .btn.active { background: #fff; color: var(--primary); border-color: #fff; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .tag-pk { background: var(--pk-bg); color: var(--pk-fg); }
+    .tag-fk { background: var(--fk-bg); color: var(--fk-fg); }
+    .tag-nn { background: var(--nn-bg); color: var(--nn-fg); }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 14px;
+    }
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      overflow: auto;
+      background: #f8fbff;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+    }
+    .canvas-stage {
+      position: relative;
+      width: 1460px;
+      height: 1080px;
+      min-width: 1460px;
+    }
+    svg#erd-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .erd-node {
+      position: absolute;
+      width: 295px;
+      background: var(--surface);
+      border: 1.5px solid #c5d4e6;
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+      z-index: 2;
+      overflow: hidden;
+      user-select: none;
+    }
+    .erd-node.is-dragging {
+      box-shadow: 0 14px 32px rgba(15, 76, 129, 0.22);
+      border-color: var(--primary);
+      z-index: 10;
+    }
+    .node-head {
+      background: #0f4c81;
+      color: #fff;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: grab;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .erd-node[data-group="flow"] .node-head { background: #0d7377; }
+    .erd-node[data-group="geo"] .node-head { background: #475569; }
+    .node-head:active { cursor: grabbing; }
+    .node-count {
+      background: rgba(255,255,255,0.2);
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+    }
+    .node-cols { list-style: none; margin: 0; padding: 4px 0; }
+    .node-col {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 3px 10px;
+      font-size: 0.76rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .node-col:last-child { border-bottom: none; }
+    .node-col.is-fk { background: #faf5ff; }
+    .node-col.is-pk { background: #fffbeb; }
+    .col-left { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .col-name { font-weight: 600; color: var(--text); }
+    .col-type { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 0.7rem; }
+    .mermaid-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .mermaid-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mermaid-head h2 { margin: 0; font-size: 1rem; color: var(--primary); }
+    .mermaid-code {
+      margin: 0;
+      padding: 14px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>KentGözü — Veritabanı ER Diyagramı (9 Tablo · 12 FK İlişkisi)</h1>
+      <p>Kaynak: C:\Users\Hilal\Desktop\masaüstü\kentgozu\backend\kentgozu.db (salt okunur) · Oluşturulma: 21.12.2026 20:07:16 (UTC+3)</p>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" class="btn active" id="tab-visual-btn">Görsel Diyagram</button>
+      <button type="button" class="btn" id="tab-mermaid-btn">Mermaid erDiagram Kodu</button>
+      <button type="button" class="btn" id="reset-layout-btn">Düzeni Sıfırla</button>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="legend-item"><span class="tag tag-pk">PK</span> Primary Key</span>
+    <span class="legend-item"><span class="tag tag-fk">FK</span> Foreign Key (tablo kutularını fareyle sürükleyebilirsiniz)</span>
+    <span class="legend-item"><span class="tag tag-nn">NN</span> NOT NULL</span>
+    <span class="legend-item"><strong>12</strong> gerçek FOREIGN KEY ilişkisi · <strong>sensitive_places</strong> bağımsız konum referansı</span>
+  </div>
+
+  <main class="workspace">
+    <div id="visual-view" class="canvas-shell">
+      <div class="canvas-stage" id="canvas-stage">
+        <svg id="erd-lines" viewBox="0 0 1460 1080" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow-fk" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+              <path d="M0,1 L8,4.5 L0,8 z" fill="#475569" />
+            </marker>
+            <marker id="arrow-cascade" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+              <path d="M0,1 L8,4.5 L0,8 z" fill="#0d7377" />
+            </marker>
+          </defs>
+          <g id="edges-layer"></g>
+        </svg>
+        <div id="nodes-layer"></div>
+      </div>
+    </div>
+
+    <section id="mermaid-view" class="mermaid-panel">
+      <div class="mermaid-head">
+        <h2>Mermaid <code>erDiagram</code> Kodu (Doğrudan Kopyalanabilir)</h2>
+        <button type="button" class="btn" style="background:#0f4c81;border-color:#0f4c81;" id="copy-mermaid-btn">
+          Kodu Kopyala
+        </button>
+      </div>
+      <pre class="mermaid-code" id="mermaid-code-block">erDiagram
+    departments ||--o{ categories : &quot;department_id (SET NULL)&quot;
+    users ||--o{ issue_history : &quot;user_id (SET NULL)&quot;
+    issues ||--o{ issue_history : &quot;issue_id (CASCADE)&quot;
+    teams ||--o{ issues : &quot;team_id (SET NULL)&quot;
+    neighborhoods ||--o{ issues : &quot;neighborhood_id (SET NULL)&quot;
+    departments ||--o{ issues : &quot;department_id (SET NULL)&quot;
+    categories ||--o{ issues : &quot;category_id (SET NULL)&quot;
+    users ||--o{ reports : &quot;user_id (SET NULL)&quot;
+    issues ||--o{ reports : &quot;issue_id (CASCADE)&quot;
+    departments ||--o{ teams : &quot;department_id (CASCADE)&quot;
+    neighborhoods ||--o{ users : &quot;neighborhood_id (SET NULL)&quot;
+    departments ||--o{ users : &quot;department_id (SET NULL)&quot;
+
+    categories {
+        INTEGER id PK
+        VARCHAR code
+        VARCHAR name
+        INTEGER department_id FK
+        SMALLINT base_urgency
+        INTEGER dedup_radius_m
+    }
+    departments {
+        INTEGER id PK
+        VARCHAR code
+        VARCHAR name
+        BOOLEAN is_external
+    }
+    issue_history {
+        INTEGER id PK
+        INTEGER issue_id FK
+        INTEGER user_id FK
+        VARCHAR old_status
+        VARCHAR new_status
+        SMALLINT old_priority
+        SMALLINT new_priority
+        TEXT note
+        DATETIME created_at
+    }
+    issues {
+        INTEGER id PK
+        VARCHAR tracking_code
+        INTEGER category_id FK
+        INTEGER department_id FK
+        INTEGER neighborhood_id FK
+        INTEGER team_id FK
+        FLOAT latitude
+        FLOAT longitude
+        VARCHAR address_text
+        VARCHAR title
+        TEXT ai_summary
+        SMALLINT ai_urgency
+        SMALLINT priority_score
+        INTEGER report_count
+        VARCHAR status
+        VARCHAR resolved_photo
+        DATETIME created_at
+        DATETIME updated_at
+        DATETIME resolved_at
+    }
+    neighborhoods {
+        INTEGER id PK
+        VARCHAR name
+        VARCHAR district
+    }
+    reports {
+        INTEGER id PK
+        INTEGER issue_id FK
+        INTEGER user_id FK
+        VARCHAR photo_path
+        TEXT description
+        FLOAT latitude
+        FLOAT longitude
+        JSON ai_raw
+        FLOAT ai_confidence
+        DATETIME created_at
+    }
+    sensitive_places {
+        INTEGER id PK
+        VARCHAR name
+        VARCHAR kind
+        FLOAT latitude
+        FLOAT longitude
+    }
+    teams {
+        INTEGER id PK
+        INTEGER department_id FK
+        VARCHAR name
+    }
+    users {
+        INTEGER id PK
+        VARCHAR email
+        VARCHAR full_name
+        VARCHAR phone
+        VARCHAR password_hash
+        VARCHAR role
+        INTEGER department_id FK
+        INTEGER neighborhood_id FK
+        DATETIME created_at
+    }</pre>
+    </section>
+  </main>
+
+  <script>
+    const SCHEMA = {"categories": {"count": 12, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "code", "type": "VARCHAR(40)", "pk": false, "notnull": true, "fk": null}, {"name": "name", "type": "VARCHAR(120)", "pk": false, "notnull": true, "fk": null}, {"name": "department_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "departments", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "base_urgency", "type": "SMALLINT", "pk": false, "notnull": true, "fk": null}, {"name": "dedup_radius_m", "type": "INTEGER", "pk": false, "notnull": true, "fk": null}]}, "departments": {"count": 7, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "code", "type": "VARCHAR(30)", "pk": false, "notnull": true, "fk": null}, {"name": "name", "type": "VARCHAR(120)", "pk": false, "notnull": true, "fk": null}, {"name": "is_external", "type": "BOOLEAN", "pk": false, "notnull": true, "fk": null}]}, "issue_history": {"count": 10, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "issue_id", "type": "INTEGER", "pk": false, "notnull": true, "fk": {"target_table": "issues", "target_col": "id", "on_delete": "CASCADE"}}, {"name": "user_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "users", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "old_status", "type": "VARCHAR(13)", "pk": false, "notnull": false, "fk": null}, {"name": "new_status", "type": "VARCHAR(13)", "pk": false, "notnull": false, "fk": null}, {"name": "old_priority", "type": "SMALLINT", "pk": false, "notnull": false, "fk": null}, {"name": "new_priority", "type": "SMALLINT", "pk": false, "notnull": false, "fk": null}, {"name": "note", "type": "TEXT", "pk": false, "notnull": false, "fk": null}, {"name": "created_at", "type": "DATETIME", "pk": false, "notnull": true, "fk": null}]}, "issues": {"count": 8, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "tracking_code", "type": "VARCHAR(16)", "pk": false, "notnull": true, "fk": null}, {"name": "category_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "categories", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "department_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "departments", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "neighborhood_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "neighborhoods", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "team_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "teams", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "latitude", "type": "FLOAT", "pk": false, "notnull": true, "fk": null}, {"name": "longitude", "type": "FLOAT", "pk": false, "notnull": true, "fk": null}, {"name": "address_text", "type": "VARCHAR(300)", "pk": false, "notnull": false, "fk": null}, {"name": "title", "type": "VARCHAR(200)", "pk": false, "notnull": false, "fk": null}, {"name": "ai_summary", "type": "TEXT", "pk": false, "notnull": false, "fk": null}, {"name": "ai_urgency", "type": "SMALLINT", "pk": false, "notnull": true, "fk": null}, {"name": "priority_score", "type": "SMALLINT", "pk": false, "notnull": true, "fk": null}, {"name": "report_count", "type": "INTEGER", "pk": false, "notnull": true, "fk": null}, {"name": "status", "type": "VARCHAR(13)", "pk": false, "notnull": true, "fk": null}, {"name": "resolved_photo", "type": "VARCHAR(300)", "pk": false, "notnull": false, "fk": null}, {"name": "created_at", "type": "DATETIME", "pk": false, "notnull": true, "fk": null}, {"name": "updated_at", "type": "DATETIME", "pk": false, "notnull": true, "fk": null}, {"name": "resolved_at", "type": "DATETIME", "pk": false, "notnull": false, "fk": null}]}, "neighborhoods": {"count": 0, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "name", "type": "VARCHAR(120)", "pk": false, "notnull": true, "fk": null}, {"name": "district", "type": "VARCHAR(120)", "pk": false, "notnull": true, "fk": null}]}, "reports": {"count": 8, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "issue_id", "type": "INTEGER", "pk": false, "notnull": true, "fk": {"target_table": "issues", "target_col": "id", "on_delete": "CASCADE"}}, {"name": "user_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "users", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "photo_path", "type": "VARCHAR(300)", "pk": false, "notnull": false, "fk": null}, {"name": "description", "type": "TEXT", "pk": false, "notnull": false, "fk": null}, {"name": "latitude", "type": "FLOAT", "pk": false, "notnull": true, "fk": null}, {"name": "longitude", "type": "FLOAT", "pk": false, "notnull": true, "fk": null}, {"name": "ai_raw", "type": "JSON", "pk": false, "notnull": false, "fk": null}, {"name": "ai_confidence", "type": "FLOAT", "pk": false, "notnull": false, "fk": null}, {"name": "created_at", "type": "DATETIME", "pk": false, "notnull": true, "fk": null}]}, "sensitive_places": {"count": 2, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "name", "type": "VARCHAR(200)", "pk": false, "notnull": true, "fk": null}, {"name": "kind", "type": "VARCHAR(30)", "pk": false, "notnull": true, "fk": null}, {"name": "latitude", "type": "FLOAT", "pk": false, "notnull": true, "fk": null}, {"name": "longitude", "type": "FLOAT", "pk": false, "notnull": true, "fk": null}]}, "teams": {"count": 4, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "department_id", "type": "INTEGER", "pk": false, "notnull": true, "fk": {"target_table": "departments", "target_col": "id", "on_delete": "CASCADE"}}, {"name": "name", "type": "VARCHAR(120)", "pk": false, "notnull": true, "fk": null}]}, "users": {"count": 0, "cols": [{"name": "id", "type": "INTEGER", "pk": true, "notnull": true, "fk": null}, {"name": "email", "type": "VARCHAR(200)", "pk": false, "notnull": true, "fk": null}, {"name": "full_name", "type": "VARCHAR(120)", "pk": false, "notnull": false, "fk": null}, {"name": "phone", "type": "VARCHAR(20)", "pk": false, "notnull": false, "fk": null}, {"name": "password_hash", "type": "VARCHAR(200)", "pk": false, "notnull": true, "fk": null}, {"name": "role", "type": "VARCHAR(8)", "pk": false, "notnull": true, "fk": null}, {"name": "department_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "departments", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "neighborhood_id", "type": "INTEGER", "pk": false, "notnull": false, "fk": {"target_table": "neighborhoods", "target_col": "id", "on_delete": "SET NULL"}}, {"name": "created_at", "type": "DATETIME", "pk": false, "notnull": true, "fk": null}]}};
+    const EDGES = [{"from_table": "categories", "from_col": "department_id", "to_table": "departments", "to_col": "id", "on_delete": "SET NULL", "label": "department_id → departments.id"}, {"from_table": "issue_history", "from_col": "user_id", "to_table": "users", "to_col": "id", "on_delete": "SET NULL", "label": "user_id → users.id"}, {"from_table": "issue_history", "from_col": "issue_id", "to_table": "issues", "to_col": "id", "on_delete": "CASCADE", "label": "issue_id → issues.id"}, {"from_table": "issues", "from_col": "team_id", "to_table": "teams", "to_col": "id", "on_delete": "SET NULL", "label": "team_id → teams.id"}, {"from_table": "issues", "from_col": "neighborhood_id", "to_table": "neighborhoods", "to_col": "id", "on_delete": "SET NULL", "label": "neighborhood_id → neighborhoods.id"}, {"from_table": "issues", "from_col": "department_id", "to_table": "departments", "to_col": "id", "on_delete": "SET NULL", "label": "department_id → departments.id"}, {"from_table": "issues", "from_col": "category_id", "to_table": "categories", "to_col": "id", "on_delete": "SET NULL", "label": "category_id → categories.id"}, {"from_table": "reports", "from_col": "user_id", "to_table": "users", "to_col": "id", "on_delete": "SET NULL", "label": "user_id → users.id"}, {"from_table": "reports", "from_col": "issue_id", "to_table": "issues", "to_col": "id", "on_delete": "CASCADE", "label": "issue_id → issues.id"}, {"from_table": "teams", "from_col": "department_id", "to_table": "departments", "to_col": "id", "on_delete": "CASCADE", "label": "department_id → departments.id"}, {"from_table": "users", "from_col": "neighborhood_id", "to_table": "neighborhoods", "to_col": "id", "on_delete": "SET NULL", "label": "neighborhood_id → neighborhoods.id"}, {"from_table": "users", "from_col": "department_id", "to_table": "departments", "to_col": "id", "on_delete": "SET NULL", "label": "department_id → departments.id"}];
+    const DEFAULT_POS = {"departments": {"x": 36, "y": 40, "group": "ref"}, "categories": {"x": 36, "y": 235, "group": "ref"}, "teams": {"x": 36, "y": 490, "group": "ref"}, "neighborhoods": {"x": 36, "y": 670, "group": "ref"}, "users": {"x": 570, "y": 40, "group": "core"}, "issues": {"x": 570, "y": 335, "group": "core"}, "sensitive_places": {"x": 570, "y": 875, "group": "geo"}, "reports": {"x": 1100, "y": 110, "group": "flow"}, "issue_history": {"x": 1100, "y": 500, "group": "flow"}};
+
+    const nodesLayer = document.getElementById("nodes-layer");
+    const edgesLayer = document.getElementById("edges-layer");
+
+    const nodeEls = new Map();
+    const currentPos = JSON.parse(JSON.stringify(DEFAULT_POS));
+
+    function createNode(tableName, info, pos) {
+      const el = document.createElement("div");
+      el.className = "erd-node";
+      el.dataset.table = tableName;
+      el.dataset.group = pos.group || "ref";
+      el.style.left = pos.x + "px";
+      el.style.top = pos.y + "px";
+
+      const colsHtml = info.cols.map((c) => {
+        const rowCls = c.pk ? "is-pk" : (c.fk ? "is-fk" : "");
+        const badges = [];
+        if (c.pk) badges.push('<span class="tag tag-pk">PK</span>');
+        if (c.fk) badges.push('<span class="tag tag-fk">FK</span>');
+        if (c.notnull && !c.pk) badges.push('<span class="tag tag-nn">NN</span>');
+        return `
+          <li class="node-col ${rowCls}" data-col="${c.name}">
+            <span class="col-left">
+              ${badges.join("")}
+              <span class="col-name">${c.name}</span>
+            </span>
+            <span class="col-type">${c.type}</span>
+          </li>
+        `;
+      }).join("");
+
+      el.innerHTML = `
+        <div class="node-head">
+          <span>${tableName}</span>
+          <span class="node-count">${info.count} kayıt</span>
+        </div>
+        <ul class="node-cols">${colsHtml}</ul>
+      `;
+
+      const head = el.querySelector(".node-head");
+      head.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        el.classList.add("is-dragging");
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origX = currentPos[tableName].x;
+        const origY = currentPos[tableName].y;
+
+        function onMove(ev) {
+          const nx = Math.max(10, Math.min(1150, origX + (ev.clientX - startX)));
+          const ny = Math.max(10, Math.min(920, origY + (ev.clientY - startY)));
+          currentPos[tableName].x = nx;
+          currentPos[tableName].y = ny;
+          el.style.left = nx + "px";
+          el.style.top = ny + "px";
+          drawEdges();
+        }
+
+        function onUp() {
+          el.classList.remove("is-dragging");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+        }
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+
+      nodesLayer.appendChild(el);
+      nodeEls.set(tableName, el);
+    }
+
+    function getColAnchor(tableName, colName, side) {
+      const el = nodeEls.get(tableName);
+      const colEl = el.querySelector(`[data-col="${colName}"]`) || el;
+      const x = currentPos[tableName].x + (side === "right" ? el.offsetWidth : 0);
+      const y = currentPos[tableName].y + colEl.offsetTop + colEl.offsetHeight / 2;
+      return { x, y };
+    }
+
+    function drawEdges() {
+      edgesLayer.innerHTML = "";
+      const ns = "http://www.w3.org/2000/svg";
+
+      EDGES.forEach((edge, idx) => {
+        const fromPos = currentPos[edge.from_table];
+        const toPos = currentPos[edge.to_table];
+        const fromEl = nodeEls.get(edge.from_table);
+        const toEl = nodeEls.get(edge.to_table);
+        if (!fromEl || !toEl) return;
+
+        const fromCenterX = fromPos.x + fromEl.offsetWidth / 2;
+        const toCenterX = toPos.x + toEl.offsetWidth / 2;
+
+        let fromSide = "left";
+        let toSide = "right";
+        if (Math.abs(fromCenterX - toCenterX) < 120) {
+          fromSide = "right";
+          toSide = "right";
+        } else if (fromCenterX < toCenterX) {
+          fromSide = "right";
+          toSide = "left";
+        }
+
+        const p1 = getColAnchor(edge.from_table, edge.from_col, fromSide);
+        const p2 = getColAnchor(edge.to_table, edge.to_col, toSide);
+
+        let c1x, c2x;
+        const c1y = p1.y;
+        const c2y = p2.y;
+        if (fromSide === toSide) {
+          const offset = 65 + (idx % 4) * 18;
+          c1x = p1.x + offset;
+          c2x = p2.x + offset;
+        } else {
+          const dx = Math.max(55, Math.abs(p2.x - p1.x) * 0.45);
+          c1x = p1.x + (fromSide === "right" ? dx : -dx);
+          c2x = p2.x + (toSide === "right" ? dx : -dx);
+        }
+
+        const isCascade = edge.on_delete === "CASCADE";
+        const stroke = isCascade ? "#0d7377" : "#475569";
+
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", `M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", stroke);
+        path.setAttribute("stroke-width", "1.9");
+        path.setAttribute("marker-end", isCascade ? "url(#arrow-cascade)" : "url(#arrow-fk)");
+        edgesLayer.appendChild(path);
+
+        const t = [0.42, 0.58, 0.5, 0.36, 0.64][idx % 5]; const mt = 1 - t;
+        const mx = mt*mt*mt*p1.x + 3*mt*mt*t*c1x + 3*mt*t*t*c2x + t*t*t*p2.x;
+        const my = mt*mt*mt*p1.y + 3*mt*mt*t*c1y + 3*mt*t*t*c2y + t*t*t*p2.y;
+        const labelText = `${edge.from_col} → ${edge.to_table}`;
+        const boxW = Math.max(96, labelText.length * 6.2 + 12);
+
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", mx - boxW / 2);
+        rect.setAttribute("y", my - 9);
+        rect.setAttribute("width", boxW);
+        rect.setAttribute("height", 18);
+        rect.setAttribute("rx", 9);
+        rect.setAttribute("fill", "#ffffff");
+        rect.setAttribute("stroke", isCascade ? "#99f6e4" : "#cbd5e1");
+        rect.setAttribute("stroke-width", "1");
+        edgesLayer.appendChild(rect);
+
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", mx);
+        txt.setAttribute("y", my + 3.5);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("font-size", "10.5");
+        txt.setAttribute("font-weight", "600");
+        txt.setAttribute("font-family", "Segoe UI, Arial, sans-serif");
+        txt.setAttribute("fill", isCascade ? "#0f766e" : "#334155");
+        txt.textContent = labelText;
+        edgesLayer.appendChild(txt);
+      });
+    }
+
+    Object.keys(SCHEMA).forEach((t) => {
+      createNode(t, SCHEMA[t], currentPos[t] || { x: 40, y: 40, group: "ref" });
+    });
+    drawEdges();
+
+    document.getElementById("reset-layout-btn").addEventListener("click", () => {
+      Object.keys(DEFAULT_POS).forEach((t) => {
+        currentPos[t] = { ...DEFAULT_POS[t] };
+        const el = nodeEls.get(t);
+        el.style.left = currentPos[t].x + "px";
+        el.style.top = currentPos[t].y + "px";
+      });
+      drawEdges();
+    });
+
+    const visualBtn = document.getElementById("tab-visual-btn");
+    const mermaidBtn = document.getElementById("tab-mermaid-btn");
+    const visualView = document.getElementById("visual-view");
+    const mermaidView = document.getElementById("mermaid-view");
+
+    visualBtn.addEventListener("click", () => {
+      visualBtn.classList.add("active");
+      mermaidBtn.classList.remove("active");
+      visualView.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    mermaidBtn.addEventListener("click", () => {
+      mermaidBtn.classList.add("active");
+      visualBtn.classList.remove("active");
+      mermaidView.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    document.getElementById("copy-mermaid-btn").addEventListener("click", async () => {
+      const code = document.getElementById("mermaid-code-block").textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        const btn = document.getElementById("copy-mermaid-btn");
+        btn.textContent = "Kopyalandı!";
+        setTimeout(() => (btn.textContent = "Kodu Kopyala"), 1800);
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>

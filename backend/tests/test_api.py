@@ -41,10 +41,10 @@ def test_health_and_reference_endpoints(client: TestClient):
     assert "/static/styles.css?v=" in home_res.text
     assert "/static/app.js?v=" in home_res.text
 
-    # Swagger / OpenAPI uçları kapalı olmalı
-    assert client.get("/docs").status_code == 404
-    assert client.get("/redoc").status_code == 404
-    assert client.get("/openapi.json").status_code == 404
+    # Swagger / OpenAPI uçları aktif olmalı
+    assert client.get("/docs").status_code == 200
+    assert client.get("/redoc").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
 
     css_res = client.get("/static/styles.css")
     assert css_res.status_code == 200
