@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+import secrets
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -14,6 +17,39 @@ from app.services import issue_service
 from app.services.storage import save_upload_photo
 
 router = APIRouter()
+
+
+class AdminLoginRequest(BaseModel):
+    password: str
+
+
+def require_admin_key(
+    x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Belediye yönetim paneli uçları için X-Admin-Key doğrulaması yapar."""
+    if not x_admin_key or not secrets.compare_digest(x_admin_key, settings.admin_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Yönetim paneli erişimi için geçerli yetki anahtarı gerekli.",
+        )
+
+
+@router.post(
+    "/admin/login",
+    status_code=status.HTTP_200_OK,
+    summary="Belediye yönetim paneli şifre doğrulaması",
+)
+def admin_login(
+    payload: AdminLoginRequest,
+    settings: Settings = Depends(get_settings),
+) -> dict[str, bool]:
+    if not secrets.compare_digest(payload.password, settings.admin_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Hatalı yönetici şifresi.",
+        )
+    return {"authenticated": True}
 
 
 @router.post(
@@ -52,6 +88,7 @@ async def create_report(
 @router.get(
     "/issues",
     response_model=list[IssueRead],
+    dependencies=[Depends(require_admin_key)],
     summary="Olayları öncelik sırasına göre listele",
 )
 def get_issues(
@@ -77,6 +114,7 @@ def get_issues(
 @router.get(
     "/issues/{issue_id}",
     response_model=IssueDetailRead,
+    dependencies=[Depends(require_admin_key)],
     summary="Olay detayını, bağlı bildirimleri ve durum/öncelik loglarını getir",
 )
 def get_issue(issue_id: int, db: Session = Depends(get_db)):
@@ -95,6 +133,7 @@ def track_issue(tracking_code: str, db: Session = Depends(get_db)):
 @router.patch(
     "/issues/{issue_id}/status",
     response_model=IssueDetailRead,
+    dependencies=[Depends(require_admin_key)],
     summary="Olay durumunu, ekip atamasını veya aciliyet puanını güncelle",
 )
 def update_issue_status(

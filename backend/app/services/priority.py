@@ -1,9 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.time import now_tr, to_tr_tz
 from app.models import SensitivePlace
 from app.schemas import PriorityBreakdown
 from app.services.dedup import haversine_meters
@@ -47,8 +48,8 @@ def calculate_priority(
 
     age_days = 0
     if created_at is not None:
-        ref = created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=timezone.utc)
-        age_days = max(0, (datetime.now(timezone.utc) - ref).days)
+        ref = to_tr_tz(created_at)
+        age_days = max(0, (now_tr() - ref).days)
     age_bonus = min(10, 2 * age_days)
 
     total = min(100, clamped_urgency + duplicate_bonus + sensitive_bonus + age_bonus)

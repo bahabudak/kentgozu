@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KentGözü — Çek-Gönder & Önceliklendir</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261221" />
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +37,6 @@
             Belediye Yönetim Paneli
           </button>
         </nav>
-        <a class="docs-link" href="/docs" target="_blank" rel="noopener">API Docs</a>
       </div>
     </div>
   </header>
@@ -55,16 +54,21 @@
           <form id="report-form" class="stack">
             <div class="field">
               <label for="photo">Fotoğraf (İsteğe Bağlı)</label>
-              <label class="upload-box" for="photo">
-                <input
-                  id="photo"
-                  name="photo"
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                />
-                <span id="upload-label">Fotoğraf seçin veya kamerayla çekin (JPEG, PNG, WEBP, HEIC)</span>
-              </label>
+              <div class="photo-input-actions">
+                <label class="upload-box" for="photo">
+                  <input
+                    id="photo"
+                    name="photo"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                  />
+                  <span id="upload-label">Fotoğraf seçin (JPEG, PNG, WEBP, HEIC)</span>
+                </label>
+                <button type="button" id="open-camera-btn" class="btn btn-secondary camera-trigger-btn">
+                  Kameradan Çek
+                </button>
+              </div>
               <div id="photo-preview-wrap" class="preview-wrap hidden">
                 <img id="photo-preview" alt="Seçilen fotoğraf önizlemesi" />
                 <button type="button" id="clear-photo-btn" class="btn btn-ghost btn-sm">
@@ -220,59 +224,130 @@
 
     <!-- SEKME 2: BELEDİYE YÖNETİM PANELİ -->
     <section id="tab-admin" class="tab-panel" role="tabpanel">
-      <div class="stats-grid" id="summary-stats">
-        <div class="stat-card">
-          <span class="stat-label">Listelenen Olay</span>
-          <strong id="stat-total">0</strong>
-        </div>
-        <div class="stat-card stat-critical">
-          <span class="stat-label">Kritik (80–100)</span>
-          <strong id="stat-critical">0</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Açık / İşlemde</span>
-          <strong id="stat-active">0</strong>
-        </div>
-        <div class="stat-card stat-resolved">
-          <span class="stat-label">Çözüldü</span>
-          <strong id="stat-resolved">0</strong>
+      <div id="admin-login-view" class="admin-login-wrap">
+        <div class="card admin-login-card">
+          <div class="card-header">
+            <div>
+              <h2>Belediye Yetkili Girişi</h2>
+              <p class="muted">Olay kuyruğunu görüntülemek ve durum güncellemek için yönetici şifresini girin.</p>
+            </div>
+            <span class="pill pill-info">Yetkili Erişimi</span>
+          </div>
+
+          <form id="admin-login-form" class="stack">
+            <div class="field">
+              <label for="admin-password-input">Yönetici Şifresi</label>
+              <input
+                id="admin-password-input"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Yönetici şifresini girin"
+                required
+              />
+            </div>
+            <p id="admin-login-error" class="login-error hidden" role="alert"></p>
+            <button type="submit" id="admin-login-btn" class="btn btn-primary btn-lg">
+              Giriş Yap
+            </button>
+          </form>
         </div>
       </div>
 
-      <div class="card">
-        <div class="panel-toolbar">
-          <div>
-            <h2>Öncelik Sıralı Olay Kuyruğu</h2>
-            <p class="muted">En yüksek öncelik puanına sahip olaylar en üstte listelenir.</p>
+      <div id="admin-dashboard-view" class="hidden">
+        <div class="stats-grid" id="summary-stats">
+          <div class="stat-card">
+            <span class="stat-label">Listelenen Olay</span>
+            <strong id="stat-total">0</strong>
           </div>
-          <div class="filters">
-            <select id="filter-category" aria-label="Kategori filtresi">
-              <option value="">Tüm Kategoriler</option>
-            </select>
-            <select id="filter-status" aria-label="Durum filtresi">
-              <option value="">Tüm Durumlar</option>
-              <option value="open">Açık (open)</option>
-              <option value="manual_review">Manuel İnceleme (manual_review)</option>
-              <option value="assigned">Atandı (assigned)</option>
-              <option value="in_progress">Sahada / İşlemde (in_progress)</option>
-              <option value="resolved">Çözüldü (resolved)</option>
-              <option value="rejected">Reddedildi (rejected)</option>
-            </select>
-            <button type="button" id="refresh-issues-btn" class="btn btn-secondary">
-              Yenile
-            </button>
+          <div class="stat-card stat-critical">
+            <span class="stat-label">Kritik (80–100)</span>
+            <strong id="stat-critical">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Açık / İşlemde</span>
+            <strong id="stat-active">0</strong>
+          </div>
+          <div class="stat-card stat-resolved">
+            <span class="stat-label">Çözüldü</span>
+            <strong id="stat-resolved">0</strong>
           </div>
         </div>
 
-        <div id="issues-list" class="issues-list">
-          <div class="empty-state">Olaylar yükleniyor...</div>
+        <div class="card">
+          <div class="panel-toolbar">
+            <div>
+              <h2>Öncelik Sıralı Olay Kuyruğu</h2>
+              <p class="muted">En yüksek öncelik puanına sahip olaylar en üstte listelenir.</p>
+            </div>
+            <div class="filters">
+              <select id="filter-category" aria-label="Kategori filtresi">
+                <option value="">Tüm Kategoriler</option>
+              </select>
+              <select id="filter-status" aria-label="Durum filtresi">
+                <option value="">Tüm Durumlar</option>
+                <option value="open">Açık (open)</option>
+                <option value="manual_review">Manuel İnceleme (manual_review)</option>
+                <option value="assigned">Atandı (assigned)</option>
+                <option value="in_progress">Sahada / İşlemde (in_progress)</option>
+                <option value="resolved">Çözüldü (resolved)</option>
+                <option value="rejected">Reddedildi (rejected)</option>
+              </select>
+              <button type="button" id="refresh-issues-btn" class="btn btn-secondary">
+                Yenile
+              </button>
+              <button type="button" id="admin-logout-btn" class="btn btn-danger-outline">
+                Çıkış Yap
+              </button>
+            </div>
+          </div>
+
+          <div id="issues-list" class="issues-list">
+            <div class="empty-state">Olaylar yükleniyor...</div>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
+  <div id="camera-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="camera-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="camera-modal-title">Kameradan Fotoğraf Çek</h3>
+          <p class="muted">Sorunu net şekilde kadraja alıp fotoğraf çekin.</p>
+        </div>
+        <button type="button" id="camera-close-x-btn" class="btn btn-ghost btn-sm" aria-label="Kapat">
+          ✕
+        </button>
+      </div>
+
+      <div id="camera-error" class="login-error hidden" role="alert"></div>
+
+      <div class="camera-stage">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <img id="camera-captured-img" class="hidden" alt="Çekilen fotoğraf önizlemesi" />
+        <canvas id="camera-canvas" class="hidden"></canvas>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="camera-capture-btn" class="btn btn-primary">
+          Fotoğraf Çek
+        </button>
+        <button type="button" id="camera-retake-btn" class="btn btn-secondary hidden">
+          Tekrar Çek
+        </button>
+        <button type="button" id="camera-use-btn" class="btn btn-primary hidden">
+          Kullan
+        </button>
+        <button type="button" id="camera-close-btn" class="btn btn-ghost">
+          Kapat
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261221"></script>
 </body>
 </html>

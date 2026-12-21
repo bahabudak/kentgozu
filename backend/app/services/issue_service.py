@@ -1,11 +1,11 @@
 import secrets
-from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
+from app.core.time import now_tr
 from app.models import Category, Issue, IssueHistory, IssueStatus, Report, Team
 from app.schemas import IssueStatusUpdate, ReportSubmissionResponse
 from app.services.classifier import classify_report
@@ -72,7 +72,7 @@ def submit_report(
             created_at=issue.created_at,
         )
         issue.priority_score = breakdown.total_score
-        issue.updated_at = datetime.now(timezone.utc)
+        issue.updated_at = now_tr()
 
         db.add(
             IssueHistory(
@@ -233,7 +233,7 @@ def update_issue_status(
     if payload.status is not None:
         issue.status = payload.status
         if payload.status == IssueStatus.RESOLVED:
-            issue.resolved_at = datetime.now(timezone.utc)
+            issue.resolved_at = now_tr()
 
     if payload.ai_urgency is not None:
         issue.ai_urgency = payload.ai_urgency
@@ -265,6 +265,6 @@ def update_issue_status(
             )
         )
 
-    issue.updated_at = datetime.now(timezone.utc)
+    issue.updated_at = now_tr()
     db.commit()
     return get_issue_detail(db, issue_id=issue.id)

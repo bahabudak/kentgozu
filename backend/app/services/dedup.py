@@ -1,9 +1,10 @@
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.time import now_tr
 from app.models import Issue, IssueStatus
 
 EARTH_RADIUS_M = 6_371_000.0
@@ -37,7 +38,7 @@ def find_duplicate_issue(
     if category_id is None:
         return None
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+    cutoff = now_tr() - timedelta(days=lookback_days)
     candidates = db.scalars(
         select(Issue).where(
             Issue.category_id == category_id,

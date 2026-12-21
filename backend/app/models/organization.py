@@ -1,13 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import Boolean, Enum, Float, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, UserRole
-
-
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+from app.core.time import now_tr
+from app.models.base import Base, TZDateTime, UserRole
 
 
 class Department(Base):
@@ -71,7 +68,7 @@ class User(Base):
     )
     department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id", ondelete="SET NULL"))
     neighborhood_id: Mapped[int | None] = mapped_column(ForeignKey("neighborhoods.id", ondelete="SET NULL"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime(), default=now_tr, nullable=False)
 
     department: Mapped[Department | None] = relationship(back_populates="users")
 

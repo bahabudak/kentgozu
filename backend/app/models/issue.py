@@ -1,15 +1,12 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, SmallInteger, String, Text
+from sqlalchemy import JSON, Enum, Float, ForeignKey, Integer, SmallInteger, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, IssueStatus
-
-
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+from app.core.time import now_tr
+from app.models.base import Base, IssueStatus, TZDateTime
 
 
 class Issue(Base):
@@ -45,11 +42,11 @@ class Issue(Base):
     )
     resolved_photo: Mapped[str | None] = mapped_column(String(300))
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime(), default=now_tr, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+        TZDateTime(), default=now_tr, onupdate=now_tr, nullable=False
     )
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(TZDateTime())
 
     category = relationship("Category")
     department = relationship("Department")
@@ -80,7 +77,7 @@ class Report(Base):
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     ai_raw: Mapped[dict[str, Any] | None] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
     ai_confidence: Mapped[float | None] = mapped_column(Float)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime(), default=now_tr, nullable=False)
 
     issue: Mapped[Issue] = relationship(back_populates="reports")
 
@@ -110,6 +107,6 @@ class IssueHistory(Base):
     old_priority: Mapped[int | None] = mapped_column(SmallInteger)
     new_priority: Mapped[int | None] = mapped_column(SmallInteger)
     note: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime(), default=now_tr, nullable=False)
 
     issue: Mapped[Issue] = relationship(back_populates="history")

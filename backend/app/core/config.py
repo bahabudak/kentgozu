@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     default_dedup_radius_m: int = 50
     dedup_lookback_days: int = 14
 
+    admin_password: str = "kentgozu2026"
+
     anthropic_api_key: str = ""
     claude_model: str = "claude-opus-5-5"
 
