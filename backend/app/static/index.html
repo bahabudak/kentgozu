@@ -4,7 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KentGözü — Çek-Gönder & Önceliklendir</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261221-2" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css?v=20261228-2" />
 </head>
 <body>
   <header class="topbar">
@@ -164,6 +169,18 @@
                   Karşıyaka Çarşı
                 </button>
               </div>
+              <div class="citizen-map-box">
+                <div class="label-row">
+                  <label for="citizen-map">İzmir Haritası</label>
+                  <div class="citizen-map-actions">
+                    <span id="citizen-map-status" class="pill pill-info">Haritaya tıklayın veya pini sürükleyin</span>
+                    <button type="button" id="clear-map-location-btn" class="btn btn-ghost btn-sm">
+                      Konumu Temizle
+                    </button>
+                  </div>
+                </div>
+                <div id="citizen-map" class="citizen-map" role="region" aria-label="İzmir konum seçme haritası"></div>
+              </div>
             </div>
 
             <div class="coords-row">
@@ -273,6 +290,35 @@
           </div>
         </div>
 
+        <div class="card map-card">
+          <div class="panel-toolbar">
+            <div>
+              <h2>İzmir Haritası</h2>
+              <p class="muted">Mahalle sınırları üzerine gelerek mahalle adını görebilir, pinlere tıklayarak olay özetini inceleyebilirsiniz.</p>
+            </div>
+            <div class="map-toolbar-actions">
+              <select id="map-neighborhood-select" aria-label="Mahalle seç">
+                <option value="">Tüm Mahalleler</option>
+              </select>
+              <button type="button" id="map-reset-btn" class="btn btn-secondary btn-sm">
+                İzmir Merkez
+              </button>
+              <button type="button" id="map-fit-issues-btn" class="btn btn-ghost btn-sm">
+                Tüm Pinleri Göster
+              </button>
+            </div>
+          </div>
+
+          <div class="map-legend" aria-label="Harita durum renkleri">
+            <span class="legend-item"><i class="legend-dot dot-open"></i> Açık / Yeni</span>
+            <span class="legend-item"><i class="legend-dot dot-progress"></i> İşlemde / Atandı / İnceleniyor</span>
+            <span class="legend-item"><i class="legend-dot dot-resolved"></i> Çözüldü</span>
+            <span class="legend-item"><i class="legend-dot dot-other"></i> Reddedildi</span>
+          </div>
+
+          <div id="buca-map" class="buca-map" role="region" aria-label="İzmir interaktif haritası"></div>
+        </div>
+
         <div class="card">
           <div class="panel-toolbar">
             <div>
@@ -350,6 +396,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=20261221"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/app.js?v=20261228-2"></script>
 </body>
 </html>

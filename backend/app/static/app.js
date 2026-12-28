@@ -1,5 +1,22 @@
 const API_BASE = "/api/v1";
 const ADMIN_KEY_STORAGE = "kentgozu_admin_key";
+const IZMIR_CENTER = [38.3887, 27.1753];
+const IZMIR_DEFAULT_ZOOM = 12;
+
+const mapState = {
+  map: null,
+  geoLayer: null,
+  markersLayer: null,
+  geojson: null,
+  neighborhoodLayers: new Map(),
+  lastIssues: [],
+};
+
+const citizenMapState = {
+  map: null,
+  marker: null,
+  geoLayer: null,
+};
 
 const STATUS_LABELS = {
   new: "Alındı",
@@ -52,6 +69,8 @@ function updateAdminView() {
 
   if (!authenticated) {
     document.getElementById("issues-list").innerHTML = "";
+  } else {
+    refreshBucaMapSize();
   }
 }
 
@@ -113,7 +132,7 @@ function priorityLevel(score, explicit) {
   return "dusuk";
 }
 
-function switchTab(tabName) {
+async function switchTab(tabName) {
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     const active = btn.dataset.tab === tabName;
     btn.classList.toggle("active", active);
@@ -122,9 +141,13 @@ function switchTab(tabName) {
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     panel.classList.toggle("active", panel.id === `tab-${tabName}`);
   });
-  if (tabName === "admin") {
+  if (tabName === "citizen") {
+    refreshCitizenMapSize();
+  } else if (tabName === "admin") {
     updateAdminView();
     if (isAdminAuthenticated()) {
+      await initBucaMap();
+      refreshBucaMapSize();
       loadIssues();
     }
   }
@@ -400,11 +423,86 @@ function setupCitizenForm() {
     });
   });
 
+  const latInput = document.getElementById("latitude");
+  const lonInput = document.getElementById("longitude");
+  const citizenStatusBadge = document.getElementById("citizen-map-status");
+  const clearMapLocationBtn = document.getElementById("clear-map-location-btn");
+
+  function setCitizenLocation(lat, lon, { pan = true } = {}) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const fixedLat = Number(lat.toFixed(6));
+    const fixedLon = Number(lon.toFixed(6));
+    latInput.value = fixedLat;
+    lonInput.value = fixedLon;
+
+    if (citizenStatusBadge) {
+      const neighborhood = findNeighborhoodByCoords(fixedLat, fixedLon);
+      citizenStatusBadge.textContent = neighborhood
+        ? `Seçili: ${neighborhood} (${fixedLat.toFixed(4)}, ${fixedLon.toFixed(4)})`
+        : `Seçili: ${fixedLat.toFixed(4)}, ${fixedLon.toFixed(4)}`;
+    }
+
+    if (citizenMapState.map && typeof L !== "undefined") {
+      if (!citizenMapState.marker) {
+        citizenMapState.marker = L.marker([fixedLat, fixedLon], { draggable: true })
+          .addTo(citizenMapState.map)
+          .bindPopup("<strong>Seçili Konum</strong>");
+        citizenMapState.marker.on("dragend", () => {
+          const pos = citizenMapState.marker.getLatLng();
+          setCitizenLocation(pos.lat, pos.lng, { pan: false });
+        });
+      } else {
+        citizenMapState.marker.setLatLng([fixedLat, fixedLon]);
+      }
+
+      if (pan) {
+        const nextZoom = Math.max(citizenMapState.map.getZoom(), 14);
+        citizenMapState.map.setView([fixedLat, fixedLon], nextZoom);
+      }
+    }
+  }
+
+  function clearCitizenLocation() {
+    latInput.value = "";
+    lonInput.value = "";
+    if (citizenMapState.marker && citizenMapState.map) {
+      citizenMapState.map.removeLayer(citizenMapState.marker);
+      citizenMapState.marker = null;
+    }
+    if (citizenStatusBadge) {
+      citizenStatusBadge.textContent = "Haritaya tıklayın veya pini sürükleyin";
+    }
+    if (citizenMapState.map) {
+      citizenMapState.map.setView(IZMIR_CENTER, IZMIR_DEFAULT_ZOOM);
+    }
+    showToast("Seçili konum temizlendi.");
+  }
+
+  initCitizenLocationMap({
+    onMapPick: (lat, lon) => setCitizenLocation(lat, lon, { pan: false }),
+    initialLat: Number(latInput.value),
+    initialLon: Number(lonInput.value),
+    setCitizenLocation,
+  });
+
+  clearMapLocationBtn?.addEventListener("click", clearCitizenLocation);
+
+  [latInput, lonInput].forEach((inp) => {
+    inp.addEventListener("change", () => {
+      const lat = Number(latInput.value);
+      const lon = Number(lonInput.value);
+      if (latInput.value !== "" && lonInput.value !== "" && Number.isFinite(lat) && Number.isFinite(lon)) {
+        setCitizenLocation(lat, lon, { pan: true });
+      }
+    });
+  });
+
   document.querySelectorAll("[data-lat]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.getElementById("latitude").value = btn.dataset.lat;
-      document.getElementById("longitude").value = btn.dataset.lon;
+      const lat = Number(btn.dataset.lat);
+      const lon = Number(btn.dataset.lon);
       document.getElementById("address_text").value = btn.dataset.addr || "";
+      setCitizenLocation(lat, lon, { pan: true });
     });
   });
 
@@ -415,11 +513,10 @@ function setupCitizenForm() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        document.getElementById("latitude").value = pos.coords.latitude.toFixed(6);
-        document.getElementById("longitude").value = pos.coords.longitude.toFixed(6);
+        setCitizenLocation(pos.coords.latitude, pos.coords.longitude, { pan: true });
         showToast("Konum GPS'ten alındı.");
       },
-      () => showToast("Konum izni alınamadı, hazır konumları kullanabilirsiniz.")
+      () => showToast("Konum izni alınamadı, haritadan nokta seçebilir veya hazır konumları kullanabilirsiniz.")
     );
   });
 
@@ -603,6 +700,10 @@ async function loadIssues() {
     }
 
     updateStats(issues);
+    mapState.lastIssues = issues;
+    await initBucaMap();
+    renderIssuesOnBucaMap(issues);
+    refreshBucaMapSize();
 
     if (!issues.length) {
       listEl.innerHTML = `<div class="empty-state">Seçili filtrelere uygun olay bulunamadı.</div>`;
@@ -773,6 +874,333 @@ function bindIssueControls() {
   });
 }
 
+function statusPinColor(status) {
+  switch (status) {
+    case "open":
+    case "new":
+      return "#dc2626";
+    case "in_progress":
+    case "assigned":
+    case "manual_review":
+    case "classifying":
+      return "#f59e0b";
+    case "resolved":
+      return "#16a34a";
+    case "merged":
+      return "#7c3aed";
+    default:
+      return "#64748b";
+  }
+}
+
+function pointInRing(lon, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const intersect =
+      yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function findNeighborhoodByCoords(lat, lon) {
+  const features = mapState.geojson?.features || [];
+  for (const feat of features) {
+    const geom = feat.geometry;
+    if (!geom) continue;
+    if (geom.type === "Polygon" && pointInRing(lon, lat, geom.coordinates[0])) {
+      return feat.properties?.name || null;
+    }
+    if (geom.type === "MultiPolygon") {
+      for (const poly of geom.coordinates) {
+        if (pointInRing(lon, lat, poly[0])) {
+          return feat.properties?.name || null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function resolveIssueCoords(issue, index) {
+  const hasLat = typeof issue.latitude === "number" && Number.isFinite(issue.latitude);
+  const hasLon = typeof issue.longitude === "number" && Number.isFinite(issue.longitude);
+  if (hasLat && hasLon && !(issue.latitude === 0 && issue.longitude === 0)) {
+    const matchedNeighborhood = findNeighborhoodByCoords(issue.latitude, issue.longitude);
+    return {
+      lat: issue.latitude,
+      lon: issue.longitude,
+      neighborhood: matchedNeighborhood || issue.address_text || "İzmir / Buca Çevresi",
+    };
+  }
+
+  const features = mapState.geojson?.features || [];
+  const selectedName = document.getElementById("map-neighborhood-select")?.value || "";
+  const addressLower = (issue.address_text || "").toLowerCase();
+
+  let target =
+    features.find((f) => selectedName && f.properties?.name === selectedName) ||
+    features.find((f) => {
+      const n = (f.properties?.name || "").toLowerCase();
+      return n && addressLower.includes(n.split(" ")[0]);
+    }) ||
+    features.find((f) => f.properties?.name === "Dumlupınar") ||
+    features[0];
+
+  const baseCenter = target?.properties?.center || IZMIR_CENTER;
+  const seed = Number(issue.id || index + 1);
+  const angle = (seed * 137.5 * Math.PI) / 180;
+  const offsetDist = 0.00045 + (seed % 5) * 0.00018;
+  return {
+    lat: baseCenter[0] + Math.sin(angle) * offsetDist,
+    lon: baseCenter[1] + Math.cos(angle) * offsetDist,
+    neighborhood: target?.properties?.name || issue.address_text || "İzmir",
+  };
+}
+
+function refreshBucaMapSize() {
+  if (!mapState.map) return;
+  setTimeout(() => {
+    mapState.map?.invalidateSize();
+  }, 120);
+}
+
+function refreshCitizenMapSize() {
+  if (!citizenMapState.map) return;
+  setTimeout(() => {
+    citizenMapState.map?.invalidateSize();
+  }, 120);
+}
+
+async function loadBucaGeoJson() {
+  if (mapState.geojson) return mapState.geojson;
+  try {
+    const res = await fetch("/static/buca_mahalleler.geojson");
+    if (res.ok) {
+      mapState.geojson = await res.json();
+    }
+  } catch (_) {
+    // Yerel GeoJSON okunamazsa harita OpenStreetMap altlığıyla çalışmaya devam eder
+  }
+  return mapState.geojson;
+}
+
+async function initCitizenLocationMap({ onMapPick, initialLat, initialLon, setCitizenLocation }) {
+  const mapEl = document.getElementById("citizen-map");
+  if (!mapEl || typeof L === "undefined") return;
+
+  if (!citizenMapState.map) {
+    citizenMapState.map = L.map(mapEl, {
+      center: IZMIR_CENTER,
+      zoom: IZMIR_DEFAULT_ZOOM,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap katkıda bulunanlar",
+    }).addTo(citizenMapState.map);
+
+    citizenMapState.map.on("click", (e) => {
+      onMapPick(e.latlng.lat, e.latlng.lng);
+    });
+
+    window.addEventListener("resize", refreshCitizenMapSize);
+
+    const geojson = await loadBucaGeoJson();
+    if (geojson && !citizenMapState.geoLayer) {
+      citizenMapState.geoLayer = L.geoJSON(geojson, {
+        interactive: false,
+        style: {
+          color: "#475569",
+          weight: 1,
+          opacity: 0.42,
+          dashArray: "4 4",
+          fillColor: "#64748b",
+          fillOpacity: 0.04,
+        },
+      }).addTo(citizenMapState.map);
+      citizenMapState.geoLayer.bringToBack();
+    }
+
+    if (Number.isFinite(initialLat) && Number.isFinite(initialLon)) {
+      setCitizenLocation(initialLat, initialLon, { pan: false });
+    }
+    refreshCitizenMapSize();
+  }
+}
+
+async function initBucaMap() {
+  const mapEl = document.getElementById("buca-map");
+  if (!mapEl || typeof L === "undefined") return;
+
+  if (!mapState.map) {
+    mapState.map = L.map(mapEl, {
+      center: IZMIR_CENTER,
+      zoom: IZMIR_DEFAULT_ZOOM,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap katkıda bulunanlar",
+    }).addTo(mapState.map);
+
+    mapState.markersLayer = L.layerGroup().addTo(mapState.map);
+
+    document.getElementById("map-reset-btn")?.addEventListener("click", () => {
+      const select = document.getElementById("map-neighborhood-select");
+      if (select) select.value = "";
+      mapState.map.setView(IZMIR_CENTER, IZMIR_DEFAULT_ZOOM);
+    });
+
+    document.getElementById("map-fit-issues-btn")?.addEventListener("click", () => {
+      const layers = mapState.markersLayer?.getLayers() || [];
+      if (!layers.length) {
+        mapState.map.setView(IZMIR_CENTER, IZMIR_DEFAULT_ZOOM);
+        return;
+      }
+      const group = L.featureGroup(layers);
+      mapState.map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 16 });
+    });
+
+    document.getElementById("map-neighborhood-select")?.addEventListener("change", (e) => {
+      const name = e.target.value;
+      if (!name) {
+        mapState.map.setView(IZMIR_CENTER, IZMIR_DEFAULT_ZOOM);
+        return;
+      }
+      const layer = mapState.neighborhoodLayers.get(name);
+      if (layer) {
+        mapState.map.fitBounds(layer.getBounds(), { padding: [20, 20], maxZoom: 15 });
+        layer.openPopup();
+      }
+    });
+
+    window.addEventListener("resize", refreshBucaMapSize);
+  }
+
+  const geojson = await loadBucaGeoJson();
+  if (geojson && !mapState.geoLayer) {
+    const select = document.getElementById("map-neighborhood-select");
+
+    mapState.geoLayer = L.geoJSON(geojson, {
+      style: {
+        color: "#334155",
+        weight: 1.1,
+        opacity: 0.45,
+        dashArray: "4 3",
+        fillColor: "#64748b",
+        fillOpacity: 0.05,
+      },
+      onEachFeature: (feature, layer) => {
+        const name = feature.properties?.name || "İzmir Mahallesi";
+        mapState.neighborhoodLayers.set(name, layer);
+
+        layer.bindTooltip(name, {
+          sticky: true,
+          direction: "top",
+          className: "buca-neighborhood-label",
+        });
+
+        layer.on({
+          mouseover: (ev) => {
+            ev.target.setStyle({
+              weight: 1.6,
+              color: "#1e3a5f",
+              opacity: 0.65,
+              dashArray: null,
+              fillOpacity: 0.08,
+            });
+          },
+          mouseout: (ev) => {
+            mapState.geoLayer?.resetStyle(ev.target);
+          },
+          click: () => {
+            const count = mapState.lastIssues.filter((iss) => {
+              const pos = resolveIssueCoords(iss, 0);
+              return pos.neighborhood === name;
+            }).length;
+            layer
+              .bindPopup(
+                `<div class="map-popup">
+                  <p class="map-popup-title">${escapeHtml(name)} Mahallesi</p>
+                  <div class="map-popup-meta">
+                    <span>Mahalle sınır katmanı</span>
+                    <span>Eşleşen olay: <strong>${count}</strong></span>
+                  </div>
+                </div>`
+              )
+              .openPopup();
+          },
+        });
+      },
+    }).addTo(mapState.map);
+
+    mapState.geoLayer.bringToBack();
+
+    if (select && select.options.length <= 1) {
+      const names = Array.from(mapState.neighborhoodLayers.keys()).sort((a, b) =>
+        a.localeCompare(b, "tr")
+      );
+      names.forEach((n) => {
+        const opt = document.createElement("option");
+        opt.value = n;
+        opt.textContent = n;
+        select.appendChild(opt);
+      });
+    }
+  }
+}
+
+function renderIssuesOnBucaMap(issues) {
+  if (!mapState.map || !mapState.markersLayer) return;
+  mapState.markersLayer.clearLayers();
+
+  issues.forEach((issue, idx) => {
+    const pos = resolveIssueCoords(issue, idx);
+    const cat = state.categoriesById.get(issue.category_id);
+    const color = statusPinColor(issue.status);
+    const statusText = STATUS_LABELS[issue.status] || issue.status;
+    const catText = cat ? cat.name : "Genel";
+
+    const marker = L.circleMarker([pos.lat, pos.lon], {
+      radius: 8,
+      fillColor: color,
+      color: "#ffffff",
+      weight: 2.5,
+      opacity: 1,
+      fillOpacity: 0.95,
+    });
+
+    const summaryHtml = `
+      <div class="map-popup">
+        <div class="map-popup-head">
+          <span class="pill pill-info">${escapeHtml(issue.tracking_code)}</span>
+          <span class="pill status-badge status-${escapeHtml(issue.status)}">${escapeHtml(statusText)}</span>
+        </div>
+        <p class="map-popup-title">${escapeHtml(issue.title || "Başlıksız Olay")}</p>
+        <div class="map-popup-meta">
+          <span>Kategori: <strong>${escapeHtml(catText)}</strong></span>
+          <span>Mahalle / Konum: <strong>${escapeHtml(pos.neighborhood)}</strong></span>
+          <span>Tarih: <strong>${formatDate(issue.created_at)}</strong></span>
+        </div>
+      </div>
+    `;
+
+    marker.bindTooltip(
+      `${escapeHtml(issue.tracking_code)} · ${escapeHtml(catText)} · ${escapeHtml(pos.neighborhood)} (${escapeHtml(statusText)})`,
+      { direction: "top", offset: [0, -6] }
+    );
+    marker.bindPopup(summaryHtml);
+    marker.addTo(mapState.markersLayer);
+  });
+}
+
 function setupAdminAuth() {
   const loginForm = document.getElementById("admin-login-form");
   const passwordInput = document.getElementById("admin-password-input");
@@ -836,4 +1264,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadReferenceData();
   setupCitizenForm();
   setupTrackForm();
+
+  if (isAdminAuthenticated()) {
+    await initBucaMap();
+  }
 });
